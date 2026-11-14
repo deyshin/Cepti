@@ -148,6 +148,12 @@ export class Controller {
     for (const [id, entry] of this.entries) {
       if (!this.isEnabled(entry.finding.detectorId) && entry.status !== 'fixed') this.entries.delete(id);
     }
+    // "Stay on this page" may have been chosen in another tab.
+    if (isTrustedLookalike(settings, this.hostname)) {
+      for (const entry of this.entries.values()) {
+        if (entry.finding.detectorId === 'lookalike' && entry.status === 'open') entry.status = 'dismissed';
+      }
+    }
     this.run();
   }
 
@@ -330,9 +336,11 @@ export class Controller {
       seen.add(finding.id);
       const entry = this.entries.get(finding.id);
       if (!entry) {
+        // On a site the user chose to stay on, the address warning starts out hidden.
+        const trusted = finding.detectorId === 'lookalike' && isTrustedLookalike(this.settings, this.hostname);
         this.entries.set(finding.id, {
           finding,
-          status: 'open',
+          status: trusted ? 'dismissed' : 'open',
           seq: this.seq++,
           excerpt: this.excerptFor(finding),
         });
@@ -393,8 +401,14 @@ export class Controller {
     this.report(open);
   }
 
+  /**
+   * The blocking banner is for high-confidence address warnings only. A
+   * "one typo away" match is listed like any other finding, without blocking.
+   */
   private bannerFor(findings: FindingView[]): BannerModel | null {
-    const lookalike = findings.find((f) => f.detectorId === 'lookalike' && f.status === 'open');
+    const lookalike = findings.find(
+      (f) => f.detectorId === 'lookalike' && f.status === 'open' && f.severity === 'high',
+    );
     if (!lookalike || isTrustedLookalike(this.settings, this.hostname)) return null;
     return { message: lookalike.plainExplanation, hostname: this.hostname };
   }

@@ -121,6 +121,22 @@ export class RuleReader {
     return v.map((item, index) => new RuleReader(this.file, item, this.at(`${key}[${index}]`)));
   }
 
+  /** A list of `[from, to]` string pairs. `from` must not be empty; `to` may be. */
+  pairList(key: string): [string, string][] {
+    const v = this.value[key];
+    if (!Array.isArray(v) || v.length === 0) this.fail(key, 'must be a non-empty list');
+    return v.map((item, index) => {
+      const ok =
+        Array.isArray(item) &&
+        item.length === 2 &&
+        typeof item[0] === 'string' &&
+        item[0] !== '' &&
+        typeof item[1] === 'string';
+      if (!ok) this.fail(`${key}[${index}]`, 'must be a pair of strings like ["rn", "m"]');
+      return [item[0], item[1]] as [string, string];
+    });
+  }
+
   /** A CSS selector string, checked by running it once. */
   selector(key: string): string {
     const v = this.str(key);

@@ -7,6 +7,7 @@
  * when first used. Code never hard-codes a tunable; it reads `Rules`.
  */
 import { PRODUCT_NAME } from '@/brand';
+import { asciiSkeleton, splitHostname } from '@/lib/hostname';
 import { fillTemplate } from '@/lib/text';
 import { DETECTOR_IDS, type DetectorId, type Severity } from '@/types';
 import { RuleReader } from './schema';
@@ -15,10 +16,12 @@ import confirmshamingJson from './confirmshaming.json';
 import consentJson from './consent.json';
 import countdownJson from './countdown.json';
 import engineJson from './engine.json';
+import lookalikeJson from './lookalike.json';
 import precheckedJson from './prechecked.json';
 import renewalTermsJson from './renewal-terms.json';
 import scarcityJson from './scarcity.json';
 import siteOverridesJson from './site-overrides.json';
+import topDomainsJson from './top-domains.json';
 
 export { RuleError } from './schema';
 
@@ -146,6 +149,47 @@ export interface ConsentRules extends DetectorMeta {
   minRejectContrast: number;
 }
 
+/**
+ * How a hostname imitates a well-known one:
+ * `homograph` uses look-alike letters from another alphabet, `confusable`
+ * uses ASCII tricks (paypa1, rnicrosoft), `near` is a typo or two away.
+ */
+export type LookalikeKind = 'homograph' | 'confusable' | 'near';
+
+export interface LookalikeBrand {
+  /** Registrable name, e.g. "paypal". */
+  label: string;
+  /** Public ending, e.g. "com". */
+  tld: string;
+  /** The well-known domain, e.g. "paypal.com". */
+  domain: string;
+  /** The label with ASCII look-alikes collapsed. */
+  skeleton: string;
+}
+
+export interface LookalikeRules extends DetectorMeta {
+  /** Kinds that raise the blocking banner. Others are listed without blocking. */
+  blockOn: LookalikeKind[];
+  /** Well-known domains. Pages on these are never flagged. */
+  topDomains: Set<string>;
+  /** One entry per well-known name, prepared for comparison. */
+  brands: LookalikeBrand[];
+  brandLabels: Set<string>;
+  /** Endings that take two labels ("co.uk"). */
+  multiPartSuffixes: Set<string>;
+  /** Ordered `[from, to]` replacements that collapse ASCII look-alikes. */
+  asciiConfusables: [string, string][];
+  /** Letters from other alphabets mapped to the Latin letters they imitate. */
+  unicodeConfusables: Map<string, string>;
+  /** Names shorter than this are not compared at all. */
+  minBrandLength: number;
+  /** How many typos count as "near", by length of the well-known name. */
+  editDistance: { minBrandLength: number; max: number }[];
+  nearRequiresSameTld: boolean;
+  /** Honest names that happen to be one letter from a famous one ("strike"). */
+  nearAllowLabels: Set<string>;
+}
+
 /** Per-site adjustments, for sites where the generic heuristics need help. */
 export interface SiteOverride {
   /** Detectors to switch off on this site. */
@@ -170,6 +214,9 @@ export interface Rules {
   scarcity: ScarcityRules;
   renewalTerms: RenewalTermsRules;
   consent: ConsentRules;
+  lookalike: LookalikeRules;
+  /** The bundled list of well-known domains, as written in top-domains.json. */
+  topDomains: string[];
 }
 
 /** The raw, unvalidated shape: one parsed JSON file per key. */
@@ -184,6 +231,8 @@ const BUNDLED: RawRules = {
   scarcity: scarcityJson,
   renewalTerms: renewalTermsJson,
   consent: consentJson,
+  lookalike: lookalikeJson,
+  topDomains: topDomainsJson,
 };
 
 /** A copy of the bundled raw rule files. Tests use it to build broken variants. */
@@ -201,7 +250,10 @@ export function loadRules(): Rules {
 
 /** Validates and compiles a set of raw rule files. Exported for tests. */
 export function compileRules(raw: RawRules): Rules {
+  const topDomains = compileTopDomains(raw.topDomains);
   return {
+    topDomains,
+    lookalike: compileLookalike(raw.lookalike, topDomains),
     engine: compileEngine(raw.engine),
     siteOverrides: compileSiteOverrides(raw.siteOverrides),
     confirmshaming: compileConfirmshaming(raw.confirmshaming),
@@ -213,17 +265,18 @@ export function compileRules(raw: RawRules): Rules {
   };
 }
 
-/** Rule metadata for every detector that has rules, in display order. */
+/** Rule metadata for every detector, in display order. */
 export function detectorMetas(rules: Rules): DetectorMeta[] {
-  const byId: Partial<Record<DetectorId, DetectorMeta>> = {
+  const byId: Record<DetectorId, DetectorMeta> = {
     confirmshaming: rules.confirmshaming,
     prechecked: rules.prechecked,
     countdown: rules.countdown,
     scarcity: rules.scarcity,
     'renewal-terms': rules.renewalTerms,
     consent: rules.consent,
+    lookalike: rules.lookalike,
   };
-  return DETECTOR_IDS.flatMap((id) => (byId[id] ? [byId[id]] : []));
+  return DETECTOR_IDS.map((id) => byId[id]);
 }
 
 /** Fills an explanation template. `{product}` is always available. */
@@ -432,6 +485,67 @@ function compileConsent(raw: unknown): ConsentRules {
     minAreaRatio: r.num('minAreaRatio', { min: 0.05, max: 1 }),
     contrastRatioFactor: r.num('contrastRatioFactor', { min: 0.05, max: 1 }),
     minRejectContrast: r.num('minRejectContrast', { min: 1, max: 21 }),
+  };
+}
+
+function compileTopDomains(raw: unknown): string[] {
+  const r = new RuleReader('top-domains.json', raw);
+  const domains = r.strList('domains');
+  domains.forEach((domain, index) => {
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+      r.fail(`domains[${index}]`, 'must be a lowercase domain like "example.com"');
+    }
+  });
+  return domains;
+}
+
+const LOOKALIKE_KINDS = ['homograph', 'confusable', 'near'] as const;
+
+function compileLookalike(raw: unknown, topDomains: string[]): LookalikeRules {
+  const r = new RuleReader('lookalike.json', raw);
+  const multiPartSuffixes = new Set(r.strList('multiPartSuffixes'));
+  const asciiConfusables = r.pairList('asciiConfusables');
+  const unicodeConfusables = new Map(Object.entries(r.obj('unicodeConfusables').strMap()));
+  for (const letter of unicodeConfusables.keys()) {
+    if ([...letter].length !== 1) r.fail('unicodeConfusables', `key "${letter}" must be a single character`);
+  }
+
+  // Prepare each well-known name once. The first domain listed for a name wins.
+  const brands: LookalikeBrand[] = [];
+  const brandLabels = new Set<string>();
+  for (const domain of topDomains) {
+    const parts = splitHostname(domain, multiPartSuffixes);
+    if (!parts || brandLabels.has(parts.label)) continue;
+    brandLabels.add(parts.label);
+    brands.push({
+      label: parts.label,
+      tld: parts.tld,
+      domain: parts.domain,
+      skeleton: asciiSkeleton(parts.label, asciiConfusables),
+    });
+  }
+
+  return {
+    ...readMeta(r, 'lookalike'),
+    blockOn: r.strList('blockOn', { allowEmpty: true }).map((kind, index) => {
+      if (!LOOKALIKE_KINDS.includes(kind as LookalikeKind)) {
+        r.fail(`blockOn[${index}]`, `must be one of: ${LOOKALIKE_KINDS.join(', ')}`);
+      }
+      return kind as LookalikeKind;
+    }),
+    topDomains: new Set(topDomains),
+    brands,
+    brandLabels,
+    multiPartSuffixes,
+    asciiConfusables,
+    unicodeConfusables,
+    minBrandLength: r.num('minBrandLength', { min: 2, max: 20 }),
+    editDistance: r.objList('editDistance').map((tier) => ({
+      minBrandLength: tier.num('minBrandLength', { min: 3, max: 40 }),
+      max: tier.num('max', { min: 1, max: 3 }),
+    })),
+    nearRequiresSameTld: r.bool('nearRequiresSameTld'),
+    nearAllowLabels: new Set(r.strList('nearAllowLabels', { allowEmpty: true })),
   };
 }
 

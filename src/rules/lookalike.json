@@ -1,0 +1,66 @@
+{
+  "id": "lookalike",
+  "title": "Look-alike web address",
+  "summary": "Addresses that imitate a well-known site, like paypa1.com for paypal.com.",
+  "severity": "high",
+  "explanations": {
+    "default": "This address is {host}. It looks like {brand}, but it is not the same site.",
+    "homograph": "This address uses look-alike letters to copy {brand}. It is not the same site.",
+    "near": "This address is {host}. It is very close to {brand}, so check you are in the right place."
+  },
+  "blockOn": ["homograph", "confusable"],
+  "multiPartSuffixes": [
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk",
+    "com.au", "net.au", "org.au",
+    "co.nz", "co.jp", "ne.jp", "or.jp",
+    "com.br", "com.mx", "com.ar", "com.co", "com.pe",
+    "co.in", "net.in", "org.in",
+    "co.za", "com.sg", "com.hk", "com.tw", "com.cn",
+    "com.tr", "co.kr", "com.ua", "co.il", "com.my",
+    "co.id", "com.ph", "com.vn", "com.pl", "co.th",
+    "com.sa", "com.eg", "com.ng", "co.ke"
+  ],
+  "asciiConfusables": [
+    ["rn", "m"],
+    ["vv", "w"],
+    ["cl", "d"],
+    ["0", "o"],
+    ["1", "l"],
+    ["3", "e"],
+    ["5", "s"],
+    ["-", ""]
+  ],
+  "unicodeConfusables": {
+    "а": "a", "е": "e", "к": "k", "м": "m", "н": "h", "о": "o",
+    "р": "p", "с": "c", "т": "t", "у": "y", "х": "x", "ь": "b",
+    "ѕ": "s", "і": "i", "ј": "j", "ү": "y", "һ": "h", "ӏ": "l",
+    "ԁ": "d", "ԛ": "q", "ԝ": "w",
+    "α": "a", "β": "b", "ε": "e", "η": "n", "ι": "i", "κ": "k",
+    "ν": "v", "ο": "o", "ρ": "p", "τ": "t", "υ": "u", "χ": "x",
+    "ω": "w", "ϲ": "c", "ϳ": "j",
+    "ı": "i", "ł": "l", "ø": "o", "đ": "d", "ħ": "h", "ƅ": "b",
+    "ǀ": "l", "ɑ": "a", "ɡ": "g", "ɩ": "i", "ʟ": "l",
+    "գ": "q", "հ": "h", "ո": "n", "ս": "u", "օ": "o"
+  },
+  "minBrandLength": 4,
+  "editDistance": [
+    { "minBrandLength": 6, "max": 1 },
+    { "minBrandLength": 9, "max": 2 }
+  ],
+  "nearRequiresSameTld": true,
+  "nearAllowLabels": [
+    "strike", "stride", "strife", "strip", "striped", "stripes",
+    "goggle", "googly",
+    "twister", "titter",
+    "officer", "offices",
+    "locker", "rocker", "mocker", "docket", "dockers",
+    "targets", "amazons",
+    "bookings", "cooking", "looking", "hooking",
+    "discard", "discovery", "discovers",
+    "finance", "revolt", "klara",
+    "nation", "motion", "lotion", "potion", "notions",
+    "tumble", "tumbler", "interest",
+    "forces", "pillow", "willow", "billow", "wayfare",
+    "mediums", "oracles", "vanguards"
+  ]
+}

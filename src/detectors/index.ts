@@ -4,6 +4,7 @@ import { createConfirmshamingDetector } from './confirmshaming';
 import { createConsentDetector } from './consent';
 import { createCountdownDetector } from './countdown';
 import type { DetectorEnv } from './env';
+import { createLookalikeDetector } from './lookalike';
 import { createPrecheckedDetector } from './prechecked';
 import { createRenewalTermsDetector } from './renewal-terms';
 import { createScarcityDetector } from './scarcity';
@@ -20,6 +21,7 @@ export function createDetectors(rules: Rules, env: DetectorEnv): Detector[] {
     createScarcityDetector(rules.scarcity, env),
     createRenewalTermsDetector(rules.renewalTerms, env),
     createConsentDetector(rules.consent, env),
+    createLookalikeDetector(rules.lookalike, env),
   ];
 }
 
