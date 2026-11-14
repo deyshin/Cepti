@@ -1,4 +1,4 @@
-import { collectTextNodes, isRendered } from '@/lib/dom';
+import { findInnermostByText, isRendered } from '@/lib/dom';
 import { selectorFor } from '@/lib/selector';
 import { fillTemplate, normalizeText, shortHash } from '@/lib/text';
 import { explain, type CountdownRules } from '@/rules';
@@ -128,21 +128,12 @@ export function parseCountdown(text: string, patterns: RegExp[]): number | null 
 
 /** The smallest elements whose text is (or contains) one countdown value. */
 function findTimers(root: Document, rules: CountdownRules): Map<Element, number> {
-  const found = new Map<Element, number>();
-  for (const node of collectTextNodes(root, (text) => /\d/.test(text), 4000)) {
-    let el = node.parentElement;
-    for (let depth = 0; el && depth <= rules.maxAncestorDepth; depth++, el = el.parentElement) {
-      if (found.has(el)) break;
-      const text = normalizeText(el.textContent ?? '');
-      if (text.length > rules.maxTextLength) break;
-      const seconds = parseCountdown(text, rules.timePatterns);
-      if (seconds !== null) {
-        found.set(el, seconds);
-        break;
-      }
-    }
-  }
-  return found;
+  return findInnermostByText(root, {
+    prefilter: (text) => /\d/.test(text),
+    maxTextLength: rules.maxTextLength,
+    maxAncestorDepth: rules.maxAncestorDepth,
+    match: (text) => parseCountdown(text, rules.timePatterns),
+  });
 }
 
 /** Media players count down too ("-3:45 left"). Those are not sales pressure. */

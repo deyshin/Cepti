@@ -230,6 +230,8 @@ describe('countdown detector on the specimen page', () => {
     const flagged = findings.map((f) => f.elementSelector);
     expect(flagged).toContain('#deal-timer');
     expect(flagged).toContain('#sale-boxes');
+    // Nothing but the three timers themselves: not the card or strip around them.
+    for (const selector of flagged) expect(['#deal-timer', '#sale-boxes', '#cart-timer']).toContain(selector);
   }, 30_000);
 
   it('leaves the honest clocks on the clean page alone, across a reload', async () => {

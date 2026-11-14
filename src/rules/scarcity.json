@@ -1,0 +1,58 @@
+{
+  "id": "scarcity",
+  "title": "Pressure claim",
+  "summary": "Claims like \"only 2 left\" or \"37 people are viewing this\" that cannot be checked.",
+  "severity": "low",
+  "explanations": {
+    "default": "This claim pushes you to hurry. There is no way to check if it is true.",
+    "changing": "This number keeps jumping up and down. It looks made up to rush you."
+  },
+  "fix": {
+    "label": "Dim it and mark it as unverified",
+    "note": "Unverified claim"
+  },
+  "prefilter": "\\d|selling|almost|demand|hurry|act (now|fast)|stock|last (one|few|chance)|going fast",
+  "maxTextLength": 160,
+  "maxAncestorDepth": 2,
+  "claims": [
+    {
+      "kind": "stock",
+      "pattern": "\\bonly\\s+(?<n>\\d{1,4})\\s+(?:[a-z-]+\\s+){0,3}?(?:left|remaining|available)\\b"
+    },
+    {
+      "kind": "stock",
+      "pattern": "\\b(?<n>\\d{1,4})\\s+(?:items?|units?|rooms?|seats?|tickets?|spots?|pieces?|pairs?|copies|places)\\s+(?:left|remaining)\\b"
+    },
+    {
+      "kind": "stock",
+      "pattern": "\\b(?<n>\\d{1,4})\\s+left\\s+(?:in stock|at this (?:price|rate))\\b"
+    },
+    {
+      "kind": "viewers",
+      "pattern": "\\b(?<n>\\d{1,6})\\s+(?:other\\s+)?(?:people|shoppers|customers|users|visitors|travell?ers|guests|others)\\s+(?:are\\s+)?(?:currently\\s+)?(?:viewing|looking|watching|browsing|considering|have this in (?:their|the) (?:cart|basket))"
+    },
+    {
+      "kind": "sales",
+      "pattern": "\\b(?<n>\\d{1,6})\\s+(?:sold|bought|booked|purchased|ordered)\\s+in\\s+the\\s+(?:last|past)\\b"
+    },
+    {
+      "kind": "sales",
+      "pattern": "\\bbooked\\s+(?<n>\\d{1,4})\\s+times?\\s+(?:in the (?:last|past)|today)\\b"
+    },
+    { "kind": "phrase", "pattern": "\\bselling (?:out )?fast\\b" },
+    { "kind": "phrase", "pattern": "\\bgoing fast\\b" },
+    { "kind": "phrase", "pattern": "\\balmost (?:gone|sold out)\\b" },
+    { "kind": "phrase", "pattern": "\\bin high demand\\b" },
+    { "kind": "phrase", "pattern": "\\blow (?:in )?stock\\b" },
+    { "kind": "phrase", "pattern": "\\blast (?:one|few|chance)\\b" },
+    {
+      "kind": "phrase",
+      "pattern": "\\b(?:hurry|act (?:now|fast))\\b.{0,40}?\\b(?:left|gone|ends?|last|stock|sells? out)\\b"
+    }
+  ],
+  "changing": {
+    "stockIncreaseCounts": true,
+    "minReversals": 2,
+    "windowSeconds": 180
+  }
+}

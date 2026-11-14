@@ -4,6 +4,7 @@ import { createConfirmshamingDetector } from './confirmshaming';
 import { createCountdownDetector } from './countdown';
 import type { DetectorEnv } from './env';
 import { createPrecheckedDetector } from './prechecked';
+import { createScarcityDetector } from './scarcity';
 
 export { DefaultDetectorEnv, MemoryStore } from './env';
 export type { DetectorEnv, ObservationStore } from './env';
@@ -14,6 +15,7 @@ export function createDetectors(rules: Rules, env: DetectorEnv): Detector[] {
     createPrecheckedDetector(rules.prechecked, env),
     createConfirmshamingDetector(rules.confirmshaming, env),
     createCountdownDetector(rules.countdown, env),
+    createScarcityDetector(rules.scarcity, env),
   ];
 }
 

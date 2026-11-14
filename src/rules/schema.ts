@@ -104,6 +104,23 @@ export class RuleReader {
     });
   }
 
+  /** One regular-expression source, compiled case-insensitively. */
+  regex(key: string): RegExp {
+    const source = this.str(key);
+    try {
+      return new RegExp(source, 'i');
+    } catch (error) {
+      return this.fail(key, `is not a valid regular expression: ${String(error)}`);
+    }
+  }
+
+  /** A non-empty list of objects, each handed back as its own reader. */
+  objList(key: string): RuleReader[] {
+    const v = this.value[key];
+    if (!Array.isArray(v) || v.length === 0) this.fail(key, 'must be a non-empty list');
+    return v.map((item, index) => new RuleReader(this.file, item, this.at(`${key}[${index}]`)));
+  }
+
   /** A CSS selector string, checked by running it once. */
   selector(key: string): string {
     const v = this.str(key);

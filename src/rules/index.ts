@@ -15,6 +15,7 @@ import confirmshamingJson from './confirmshaming.json';
 import countdownJson from './countdown.json';
 import engineJson from './engine.json';
 import precheckedJson from './prechecked.json';
+import scarcityJson from './scarcity.json';
 import siteOverridesJson from './site-overrides.json';
 
 export { RuleError } from './schema';
@@ -81,6 +82,32 @@ export interface CountdownRules extends DetectorMeta {
   maxStoredTimers: number;
 }
 
+export interface ScarcityClaim {
+  /**
+   * What the claim counts. `stock` numbers should never go up; `viewers` and
+   * `sales` may drift but should not bounce; `phrase` has no number.
+   */
+  kind: 'stock' | 'viewers' | 'sales' | 'phrase';
+  /** May capture the number in a named group `n`. */
+  pattern: RegExp;
+}
+
+export interface ScarcityRules extends DetectorMeta {
+  fix: { label: string; note: string };
+  /** Cheap test a text node must pass before the claim patterns are tried. */
+  prefilter: RegExp;
+  maxTextLength: number;
+  maxAncestorDepth: number;
+  claims: ScarcityClaim[];
+  changing: {
+    /** An "only N left" number that goes up is treated as made up. */
+    stockIncreaseCounts: boolean;
+    /** How many times a number must reverse direction to be treated as made up. */
+    minReversals: number;
+    windowSeconds: number;
+  };
+}
+
 /** Per-site adjustments, for sites where the generic heuristics need help. */
 export interface SiteOverride {
   /** Detectors to switch off on this site. */
@@ -102,6 +129,7 @@ export interface Rules {
   confirmshaming: ConfirmshamingRules;
   prechecked: PrecheckedRules;
   countdown: CountdownRules;
+  scarcity: ScarcityRules;
 }
 
 /** The raw, unvalidated shape: one parsed JSON file per key. */
@@ -113,6 +141,7 @@ const BUNDLED: RawRules = {
   confirmshaming: confirmshamingJson,
   prechecked: precheckedJson,
   countdown: countdownJson,
+  scarcity: scarcityJson,
 };
 
 /** A copy of the bundled raw rule files. Tests use it to build broken variants. */
@@ -136,6 +165,7 @@ export function compileRules(raw: RawRules): Rules {
     confirmshaming: compileConfirmshaming(raw.confirmshaming),
     prechecked: compilePrechecked(raw.prechecked),
     countdown: compileCountdown(raw.countdown),
+    scarcity: compileScarcity(raw.scarcity),
   };
 }
 
@@ -145,6 +175,7 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
     confirmshaming: rules.confirmshaming,
     prechecked: rules.prechecked,
     countdown: rules.countdown,
+    scarcity: rules.scarcity,
   };
   return DETECTOR_IDS.flatMap((id) => (byId[id] ? [byId[id]] : []));
 }
@@ -282,6 +313,34 @@ function compileCountdown(raw: unknown): CountdownRules {
     loopJumpSeconds: r.num('loopJumpSeconds', { min: 1, max: 3600 }),
     maxRecordAgeHours: r.num('maxRecordAgeHours', { min: 1, max: 24 * 30 }),
     maxStoredTimers: r.num('maxStoredTimers', { min: 1, max: 5000 }),
+  };
+}
+
+const CLAIM_KINDS = ['stock', 'viewers', 'sales', 'phrase'] as const;
+
+function compileScarcity(raw: unknown): ScarcityRules {
+  const r = new RuleReader('scarcity.json', raw);
+  const fix = r.obj('fix');
+  const changing = r.obj('changing');
+  return {
+    ...readMeta(r, 'scarcity'),
+    fix: { label: fix.str('label'), note: fix.str('note') },
+    prefilter: r.regex('prefilter'),
+    maxTextLength: r.num('maxTextLength', { min: 5, max: 1000 }),
+    maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
+    claims: r.objList('claims').map((claim) => {
+      const kind = claim.oneOf('kind', CLAIM_KINDS);
+      const pattern = claim.regex('pattern');
+      if (kind !== 'phrase' && !pattern.source.includes('(?<n>')) {
+        claim.fail('pattern', `must capture the number in a named group "n" (kind is "${kind}")`);
+      }
+      return { kind, pattern };
+    }),
+    changing: {
+      stockIncreaseCounts: changing.bool('stockIncreaseCounts'),
+      minReversals: changing.num('minReversals', { min: 1, max: 20 }),
+      windowSeconds: changing.num('windowSeconds', { min: 5, max: 86_400 }),
+    },
   };
 }
 

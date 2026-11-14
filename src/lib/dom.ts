@@ -210,6 +210,48 @@ export function collectTextNodes(
   return out;
 }
 
+export interface TextSearch<T> {
+  /** Cheap test a text node must pass to be looked at. */
+  prefilter: (text: string) => boolean;
+  /** Elements with more text than this are not considered. */
+  maxTextLength: number;
+  /** How far up from a text node to look. */
+  maxAncestorDepth: number;
+  /** Returns what was recognized in the (normalized) text, or null. */
+  match: (text: string) => T | null;
+}
+
+/**
+ * Finds the innermost elements whose text satisfies `match`.
+ *
+ * Markup often splits one phrase across elements (`Only <b>2</b> left`), so a
+ * match is looked for a few levels up from each text node. An ancestor only
+ * counts if none of its children holds the whole match on its own: otherwise
+ * a price elsewhere in a product card would get the whole card flagged for a
+ * claim that belongs to one small badge inside it.
+ */
+export function findInnermostByText<T>(doc: Document, search: TextSearch<T>): Map<Element, T> {
+  const found = new Map<Element, T>();
+  const passedOver = new Set<Element>();
+  const textOf = (el: Element) => normalizeText(el.textContent ?? '');
+
+  for (const node of collectTextNodes(doc, search.prefilter, 4000)) {
+    let el = node.parentElement;
+    for (let depth = 0; el && depth <= search.maxAncestorDepth; depth++, el = el.parentElement) {
+      if (found.has(el) || passedOver.has(el)) break;
+      const text = textOf(el);
+      if (text.length > search.maxTextLength) break;
+      const result = search.match(text);
+      if (result === null) continue;
+      const childHoldsIt = Array.from(el.children).some((child) => search.match(textOf(child)) !== null);
+      if (childHoldsIt) passedOver.add(el);
+      else found.set(el, result);
+      break;
+    }
+  }
+  return found;
+}
+
 /** Drops elements that contain another element from the same list. */
 export function innermost<T extends Element>(elements: T[]): T[] {
   return elements.filter((el) => !elements.some((other) => other !== el && el.contains(other)));
