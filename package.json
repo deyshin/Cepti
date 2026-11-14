@@ -1,0 +1,35 @@
+{
+  "name": "cepti",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Browser add-on that finds deceptive design on the pages you visit, explains it in plain language, and offers one-click fixes.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "typecheck": "tsc --noEmit",
+    "lint:conventions": "node scripts/lint-conventions.mjs",
+    "lint": "npm run typecheck && npm run lint:conventions",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "wxt build && playwright test",
+    "check": "npm run lint && npm run test && npm run test:e2e",
+    "icons": "node scripts/make-icons.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@vitest/browser-playwright": "^5.1.0",
+    "playwright": "1.63.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0",
+    "wxt": "^0.21.5"
+  }
+}

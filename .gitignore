@@ -1,0 +1,14 @@
+node_modules/
+.output/
+.wxt/
+dist/
+test-results/
+playwright-report/
+tests/unit/__screenshots__/
+.vitest-attachments/
+*.log
+.DS_Store
+.env
+.env.*
+.vercel
+web-ext.config.ts

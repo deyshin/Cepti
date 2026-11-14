@@ -1,0 +1,14 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "resolveJsonModule": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  // Config files and Playwright specs use Node APIs and are not type-checked
+  // here (that needs @types/node, which is not an approved dependency yet).
+  "include": ["src", "tests/unit", ".wxt/wxt.d.ts"],
+  "exclude": ["node_modules", ".output"]
+}
