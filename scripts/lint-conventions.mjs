@@ -57,6 +57,15 @@ const rules = [
     pattern: /\.value\b/,
     only: /^src\/(detectors|overlay|fixes|content|entrypoints\/content)\//,
   },
+  {
+    // Node's types are installed for the config files and end-to-end specs, and
+    // they reach src/ through the build tool's own types. So the type checker
+    // no longer objects to Node globals here; this rule does.
+    id: 'no-node-apis',
+    why: 'Extension code runs in the browser. Node APIs exist only in config files, scripts and end-to-end specs.',
+    pattern: /\bfrom\s+['"]node:|\bimport\s*\(\s*['"]node:|\bprocess\.\w|\bBuffer\b|\brequire\s*\(|\b__dirname\b|\b__filename\b|\bNodeJS\./,
+    only: /^src\/.*\.ts$/,
+  },
 ];
 
 const scanned = /\.(ts|html|css|json)$/;

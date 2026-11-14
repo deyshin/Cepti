@@ -1,0 +1,11 @@
+{
+  // The files that run in Node, not in the browser: build and test config,
+  // and the Playwright end-to-end specs. They get Node's types; the extension
+  // code in src/ is checked by tsconfig.json.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "tests/e2e"],
+  "exclude": ["node_modules", ".output"]
+}

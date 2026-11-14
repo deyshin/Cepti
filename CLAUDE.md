@@ -21,10 +21,13 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
 4. **Tunables live in JSON, not code.** Regex lists, keyword lists, thresholds, explanation
    text, per-site selector overrides: all in `src/rules/*.json`.
 5. **Dependencies.** Allowed: WXT, TypeScript, Vitest, Playwright, rrweb (later phase),
-   plus their required peers. **Ask before adding anything else.**
+   plus their required peers, and `@types/node` (types for config files and end-to-end
+   specs). **Ask before adding anything else.** ESLint was weighed and left out:
+   `typescript-eslint` does not support TypeScript 7 yet.
 6. **Never build page DOM from strings.** No `innerHTML`. Use `createElement` + `textContent`.
 
 `npm run lint` enforces 1, 2, 3 and 6 mechanically (`scripts/lint-conventions.mjs`).
+The same script keeps Node APIs out of `src/`.
 
 ## Stack
 
@@ -106,7 +109,7 @@ Phase 1 detectors: `prechecked`, `confirmshaming`, `countdown`, `scarcity`,
 ```
 npm run dev          # WXT dev mode (Chrome)
 npm run build        # production build to .output/chrome-mv3
-npm run lint         # tsc --noEmit + convention linter
+npm run lint         # tsc (browser code, then Node-side files) + convention linter
 npm test             # Vitest, browser mode
 npm run test:e2e     # build, then Playwright with the extension loaded
 npm run check        # all of the above
@@ -138,8 +141,10 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   counted). Wait for the animation in tests.
 - **Vite adds a module-preload polyfill that calls `fetch()`.** It is switched off in
   `wxt.config.ts`; an end-to-end test checks the bundle has no network API.
-- **Config files and `tests/e2e` are not type-checked** (they need `@types/node`, which is
-  not an approved dependency). Keep them simple.
+- **Node's types reach `src/` too.** `@types/node` is there for the config files and
+  `tests/e2e` (checked by `tsconfig.node.json`). But WXT's types import Vite's, which pull
+  in Node's globals, so `process` or `Buffer` in extension code passes the type checker.
+  The convention linter's `no-node-apis` rule catches it instead.
 
 ## Working agreements
 

@@ -62,8 +62,10 @@ works from the keyboard; `Escape` closes the list.
 npm run lint
 ```
 
-Type-checks (`tsc --noEmit`) and runs the convention linter, which enforces the privacy
-rules, the no-remote-code rule and the one-brand-constant rule mechanically.
+Type-checks the extension code, then the files that run in Node (config and end-to-end
+specs). Then runs the convention linter, which enforces the privacy rules, the
+no-remote-code rule and the one-brand-constant rule mechanically, and keeps Node APIs out
+of extension code.
 
 ```bash
 npm test
@@ -227,7 +229,12 @@ name is written, and `npm run lint` keeps it that way. Stored settings are not a
 ## Dependencies
 
 WXT, TypeScript, Vitest (with its Playwright browser provider) and Playwright, plus Vite,
-which WXT and Vitest require. Nothing else. Adding a dependency needs a decision first.
+which WXT and Vitest require, and Node's type definitions (`@types/node`), so the config
+files and end-to-end specs are type-checked too. Nothing else. Adding a dependency needs a
+decision first.
+
+ESLint is left out on purpose for now: its TypeScript support (`typescript-eslint`) does
+not accept TypeScript 7 yet. Strict `tsc` and the convention linter cover that ground.
 
 ## Later phases (not built)
 
