@@ -111,8 +111,17 @@ npm test             # Vitest, browser mode
 npm run test:e2e     # build, then Playwright with the extension loaded
 npm run check        # all of the above
 npm run fixtures     # serve fixtures/ on localhost for manual testing
-npm run icons        # re-render public/icon/*.png from public/icon.svg
+npm run icons        # re-render public/icon/*.png, site/favicon.svg and site/og.png
+DEON_DIST=../deon/dist npm run test:e2e   # also run Deon Bench (see README)
 ```
+
+## Sister project: Deon
+
+Deon (https://deon.website, repo `deyshin/deon`) is a satire site full of deceptive design.
+Its Lab is the blind test for these detectors: `tests/e2e/deon-lab.spec.ts` checks the
+extension against Deon's manifest of right answers. When a detector changes, run the bench.
+When Deon adds a specimen the detectors miss, that is a finding about the detectors, not
+about the test: fix the rule (in `src/rules/*.json` where possible), do not special-case Deon.
 
 ## Things that have bitten us
 
