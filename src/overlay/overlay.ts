@@ -60,6 +60,7 @@ const HOST_STYLE = [
 
 const SEVERITY_ICON: Record<Severity, string> = { high: '▲', medium: '◆', low: '●' };
 const BADGE_SIZE = 26;
+const BADGE_GAP = 4;
 const SPOTLIGHT_MS = 1800;
 
 const ICON_SHIELD = 'M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5l-8-3Zm-1 13.6-3.3-3.3 1.4-1.4 1.9 1.9 4.3-4.3 1.4 1.4-5.7 5.7Z';
@@ -613,9 +614,13 @@ export class Overlay {
         badge.hidden = true;
         continue;
       }
-      // Centered on the element's top-left corner, so it covers as little as possible.
-      const x = clamp(rect.left - BADGE_SIZE / 2, 2, width - BADGE_SIZE - 2);
-      const y = clamp(rect.top - BADGE_SIZE / 2, 2, height - BADGE_SIZE - 2);
+      // Just left of the element, level with its first line, so the badge does
+      // not cover the words it points at. If there is no room on the left, it
+      // straddles the top-left corner instead.
+      const beside = rect.left - BADGE_SIZE - BADGE_GAP;
+      const x = clamp(beside >= 2 ? beside : rect.left - BADGE_SIZE / 2, 2, width - BADGE_SIZE - 2);
+      const firstLine = Math.min(rect.height, BADGE_SIZE + 2);
+      const y = clamp(rect.top + firstLine / 2 - BADGE_SIZE / 2, 2, height - BADGE_SIZE - 2);
       badge.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       badge.hidden = false;
     }

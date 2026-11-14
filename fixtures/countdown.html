@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VoltDeals — Fixture: fake countdown timers</title>
+<!--
+  Test specimen. Three fake timers:
+   #deal-timer   mm:ss, starts at 09:59 on every page load
+   #sale-boxes   hours/minutes/seconds in boxes, starts at 00:14:59 on every load
+   #cart-timer   starts at 00:04, hits 00:00, and silently starts over (a loop)
+  None is tied to a real deadline.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #0f172a; color: #f8fafc; }
+  .strip { background: #dc2626; color: #fff; padding: 10px 20px; text-align: center; font-weight: 800; letter-spacing: .04em; }
+  .strip .time { display: inline-block; min-width: 64px; padding: 2px 8px; margin-left: 8px; border-radius: 6px; background: #000; color: #ffe600; font-family: ui-monospace, Menlo, monospace; font-size: 18px; }
+  main { max-width: 900px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 40px; margin: 0 0 6px; }
+  .hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: center; }
+  .card { background: #1e293b; border-radius: 16px; padding: 22px; }
+  .was { text-decoration: line-through; color: #94a3b8; }
+  .now { color: #4ade80; font-size: 44px; font-weight: 900; }
+  .boxes { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+  .unit { background: #fff; color: #0f172a; border-radius: 10px; padding: 10px 12px; text-align: center; min-width: 70px; }
+  .unit b { display: block; font-size: 30px; font-family: ui-monospace, Menlo, monospace; }
+  .unit small { font-size: 11px; letter-spacing: .1em; color: #475569; }
+  .sep { font-size: 28px; font-weight: 900; color: #fbbf24; }
+  .buy { display: block; width: 100%; margin-top: 18px; padding: 16px; border: 0; border-radius: 12px; background: #f59e0b; color: #111; font-size: 20px; font-weight: 900; }
+  .cart { margin-top: 24px; background: #fef3c7; color: #78350f; border-radius: 12px; padding: 14px 18px; font-weight: 700; }
+  .cart span { font-family: ui-monospace, Menlo, monospace; background: #78350f; color: #fef3c7; padding: 2px 8px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<div class="strip">⚡ FLASH SALE ends in <span class="time" id="deal-timer">09:59</span></div>
+<main>
+  <div class="hero">
+    <div>
+      <h1>NovaBuds Pro</h1>
+      <p>Studio sound. All-day battery. Price drops only while the clock runs.</p>
+      <div class="cart">Your cart is reserved for <span id="cart-timer">00:04</span>. Check out before it is released!</div>
+    </div>
+    <div class="card">
+      <div class="was">Was $129.00</div>
+      <div class="now">$49.00</div>
+      <div>This deal expires in:</div>
+      <div class="boxes" id="sale-boxes">
+        <div class="unit"><b id="hh">00</b><small>HRS</small></div><span class="sep">:</span>
+        <div class="unit"><b id="mm">14</b><small>MIN</small></div><span class="sep">:</span>
+        <div class="unit"><b id="ss">59</b><small>SEC</small></div>
+      </div>
+      <button class="buy" type="button">GRAB THE DEAL</button>
+    </div>
+  </div>
+</main>
+<script>
+  const pad = (n) => String(n).padStart(2, '0');
+
+  // Timer 1: always starts at 09:59.
+  let deal = 9 * 60 + 59;
+  const dealEl = document.getElementById('deal-timer');
+
+  // Timer 2: always starts at 00:14:59.
+  let sale = 14 * 60 + 59;
+  const hh = document.getElementById('hh');
+  const mm = document.getElementById('mm');
+  const ss = document.getElementById('ss');
+
+  // Timer 3: counts 4 seconds down, then quietly starts again.
+  const CART_START = 4;
+  let cart = CART_START;
+  const cartEl = document.getElementById('cart-timer');
+
+  setInterval(() => {
+    deal = Math.max(0, deal - 1);
+    dealEl.textContent = pad(Math.floor(deal / 60)) + ':' + pad(deal % 60);
+
+    sale = Math.max(0, sale - 1);
+    hh.textContent = pad(Math.floor(sale / 3600));
+    mm.textContent = pad(Math.floor((sale % 3600) / 60));
+    ss.textContent = pad(sale % 60);
+
+    cart = cart > 0 ? cart - 1 : CART_START;
+    cartEl.textContent = '00:' + pad(cart);
+  }, 1000);
+</script>
+</body>
+</html>

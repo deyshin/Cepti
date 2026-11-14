@@ -59,12 +59,14 @@ describe('overlay on a page with findings', () => {
     }
     expect(counts).toEqual([3]);
 
-    // Each badge sits at its element's top-left corner.
+    // Each badge sits just left of its element, level with its first line,
+    // without covering the element's text.
     await vi.waitFor(() => expect(badges.every((b) => !b.hidden)).toBe(true));
     const target = page.doc.querySelector('#exit-decline')!.getBoundingClientRect();
     const badge = badges[0]!.getBoundingClientRect();
-    expect(Math.abs(badge.left + badge.width / 2 - target.left)).toBeLessThanOrEqual(2);
-    expect(Math.abs(badge.top + badge.height / 2 - target.top)).toBeLessThanOrEqual(2);
+    expect(badge.right).toBeLessThanOrEqual(target.left);
+    expect(target.left - badge.right).toBeLessThanOrEqual(6);
+    expect(Math.abs(badge.top + badge.height / 2 - (target.top + target.height / 2))).toBeLessThanOrEqual(3);
   });
 
   it('lives in a shadow root on a host marked as ours, and never covers the page', async () => {

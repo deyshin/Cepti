@@ -44,8 +44,8 @@ export interface ObservationStore {
 
 export class MemoryStore implements ObservationStore {
   private readonly map = new Map<string, unknown>();
-  /** Called after every write, so the owner can persist. */
-  onChange?: () => void;
+  /** Called after every write (`value` is undefined for a delete), so the owner can persist. */
+  onChange?: (key: string, value: unknown) => void;
 
   constructor(initial?: Record<string, unknown>) {
     if (initial) for (const [key, value] of Object.entries(initial)) this.map.set(key, value);
@@ -57,11 +57,11 @@ export class MemoryStore implements ObservationStore {
 
   set(key: string, value: unknown): void {
     this.map.set(key, value);
-    this.onChange?.();
+    this.onChange?.(key, value);
   }
 
   delete(key: string): void {
-    if (this.map.delete(key)) this.onChange?.();
+    if (this.map.delete(key)) this.onChange?.(key, undefined);
   }
 
   entries(): [string, unknown][] {

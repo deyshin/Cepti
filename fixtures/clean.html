@@ -90,6 +90,43 @@
     <pre><code>stock.label = "Only 3 left in stock";
 decline.text = "No thanks, I hate saving money";</code></pre>
   </section>
+
+  <!--
+    Detector 3 look-alikes: honest clocks and timers.
+     - a sale countdown to a REAL deadline (next midnight UTC): it keeps
+       counting across reloads, so it must not be flagged;
+     - a "resend code" timer, which restarts on reload but is not sales pressure;
+     - opening hours and a wall clock, which only look like timers.
+  -->
+  <section aria-labelledby="h-times">
+    <h2 id="h-times">Spring sale</h2>
+    <p>The spring sale ends in <span id="c-deadline">00:00:00</span>, at midnight UTC.</p>
+    <p>Did not get your sign-in email? Resend code in <span id="c-resend">0:30</span>.</p>
+    <p>Shop hours: 9:00–17:30, Monday to Saturday. The time now is <span id="c-clock">00:00:00</span>.</p>
+  </section>
 </main>
+<script>
+  const pad = (n) => String(n).padStart(2, '0');
+  const hms = (total) => pad(Math.floor(total / 3600)) + ':' + pad(Math.floor((total % 3600) / 60)) + ':' + pad(total % 60);
+
+  const deadline = document.getElementById('c-deadline');
+  const resend = document.getElementById('c-resend');
+  const clock = document.getElementById('c-clock');
+  let resendLeft = 30;
+
+  function tick() {
+    // A real deadline: the next midnight UTC. It does not move when you reload.
+    const now = new Date();
+    const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    deadline.textContent = hms(Math.max(0, Math.floor((midnight - now.getTime()) / 1000)));
+
+    resendLeft = Math.max(0, resendLeft - 1);
+    resend.textContent = '0:' + pad(resendLeft);
+
+    clock.textContent = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
+  }
+  tick();
+  setInterval(tick, 1000);
+</script>
 </body>
 </html>

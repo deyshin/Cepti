@@ -1,0 +1,62 @@
+{
+  "id": "countdown",
+  "title": "Timer that starts over",
+  "summary": "Sale timers that restart when the page reloads, or loop back to the start.",
+  "severity": "medium",
+  "explanations": {
+    "default": "This timer started over when the page loaded again. The deadline may not be real.",
+    "loop": "This timer ran out and then started again. The deadline is not real."
+  },
+  "fix": {
+    "label": "Hide this timer",
+    "note": "Timer hidden. It starts over, so the deadline may not be real."
+  },
+  "timePatterns": [
+    "(?<![\\d:.,])(?:(?<h>\\d{1,3})\\s*:\\s*)?(?<m>\\d{1,2})\\s*:\\s*(?<s>\\d{2})(?![\\d:.,])",
+    "(?:(?<d>\\d{1,3})\\s*d(?:ays?)?\\W{0,3})?(?:(?<h>\\d{1,2})\\s*h(?:(?:ou)?rs?)?\\W{0,3})?(?<m>\\d{1,2})\\s*m(?:in(?:ute)?s?)?\\W{0,3}(?<s>\\d{1,2})\\s*s(?:ec(?:ond)?s?)?\\b"
+  ],
+  "maxTextLength": 160,
+  "maxAncestorDepth": 3,
+  "requireSalesContext": true,
+  "contextLength": 260,
+  "nearContextLength": 120,
+  "salesContext": [
+    "\\boffers?\\b",
+    "\\bsale\\b",
+    "\\bdeals?\\b",
+    "\\bdiscounts?\\b",
+    "\\bends? (in|soon|today)\\b",
+    "\\bending\\b",
+    "\\bexpir(es|ing|y)\\b",
+    "\\bhurry\\b",
+    "\\blimited[- ]time\\b",
+    "\\blast chance\\b",
+    "\\d\\s?% off\\b",
+    "\\bsave\\b",
+    "\\breserved\\b",
+    "\\bprice\\b",
+    "\\bflash\\b",
+    "\\btoday only\\b",
+    "\\bdon'?t miss\\b",
+    "\\bclaim\\b",
+    "\\bcoupons?\\b",
+    "\\bpromo\\b",
+    "\\bbonus\\b"
+  ],
+  "ignoreContext": [
+    "\\bresend\\b",
+    "\\b(verification|security|one[- ]time) code\\b",
+    "\\botp\\b",
+    "\\bsession\\b",
+    "\\b(sign|log)(ged)?[- ]?out\\b",
+    "\\btry again\\b",
+    "\\bretry\\b",
+    "\\b(video|track|episode|podcast|playing)\\b",
+    "\\b(elapsed|duration)\\b"
+  ],
+  "minTicks": 2,
+  "toleranceSeconds": 3,
+  "loopJumpSeconds": 3,
+  "maxRecordAgeHours": 24,
+  "maxStoredTimers": 200
+}

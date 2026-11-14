@@ -1,4 +1,7 @@
 import { browser } from 'wxt/browser';
+import { expiredTimerKeys, TIMER_KEY_PREFIX } from '@/detectors/countdown';
+import { MemoryStore } from '@/detectors/env';
+import type { CountdownRules } from '@/rules';
 import { STORAGE_KEYS } from './ns';
 import { normalizeSettings, type Settings } from './settings';
 
@@ -33,4 +36,74 @@ export function onSettingsChanged(listener: (settings: Settings) => void): () =>
   };
   browser.storage.onChanged.addListener(handler);
   return () => browser.storage.onChanged.removeListener(handler);
+}
+
+// --- timer observations ------------------------------------------------------
+//
+// The countdown detector remembers the last value each sale timer showed, so
+// it can tell when a timer starts over on reload. Each record sits under its
+// own storage key (so tabs never overwrite each other) and holds only hashes,
+// a number of seconds and a time. See `src/detectors/countdown.ts`.
+
+const timerStorageKey = (key: string) => `${STORAGE_KEYS.timers}:${key}`;
+const WRITE_DELAY_MS = 1500;
+
+/**
+ * Loads the remembered timer values into a `MemoryStore`, deleting expired
+ * ones, and returns the store. Later writes are saved back, batched.
+ */
+export async function loadTimerStore(rules: CountdownRules, now = Date.now()): Promise<MemoryStore> {
+  const prefix = `${STORAGE_KEYS.timers}:`;
+  let all: Record<string, unknown> = {};
+  try {
+    all = await browser.storage.local.get(null);
+  } catch {
+    // Storage is unavailable (extension reloading). Work from an empty memory.
+  }
+
+  const entries = Object.entries(all)
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, value]): [string, unknown] => [key.slice(prefix.length), value]);
+  const expired = new Set(expiredTimerKeys(entries, now, rules));
+  if (expired.size > 0) {
+    void browser.storage.local.remove([...expired].map(timerStorageKey)).catch(() => undefined);
+  }
+
+  const store = new MemoryStore(Object.fromEntries(entries.filter(([key]) => !expired.has(key))));
+  const pending = new Map<string, unknown>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const flush = () => {
+    timer = undefined;
+    const writes: Record<string, unknown> = {};
+    const removals: string[] = [];
+    for (const [key, value] of pending) {
+      if (value === undefined) removals.push(timerStorageKey(key));
+      else writes[timerStorageKey(key)] = value;
+    }
+    pending.clear();
+    if (Object.keys(writes).length > 0) void browser.storage.local.set(writes).catch(() => undefined);
+    if (removals.length > 0) void browser.storage.local.remove(removals).catch(() => undefined);
+  };
+
+  store.onChange = (key, value) => {
+    if (!key.startsWith(TIMER_KEY_PREFIX)) return;
+    pending.set(key, value);
+    timer ??= setTimeout(flush, WRITE_DELAY_MS);
+  };
+  return store;
+}
+
+/** Deletes every remembered timer value. Returns how many were deleted. */
+export async function clearTimerRecords(): Promise<number> {
+  const prefix = `${STORAGE_KEYS.timers}:`;
+  const keys = Object.keys(await browser.storage.local.get(null)).filter((key) => key.startsWith(prefix));
+  if (keys.length > 0) await browser.storage.local.remove(keys);
+  return keys.length;
+}
+
+/** How many timer values are remembered right now. */
+export async function countTimerRecords(): Promise<number> {
+  const prefix = `${STORAGE_KEYS.timers}:`;
+  return Object.keys(await browser.storage.local.get(null)).filter((key) => key.startsWith(prefix)).length;
 }

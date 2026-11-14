@@ -12,6 +12,7 @@ import { DETECTOR_IDS, type DetectorId, type Severity } from '@/types';
 import { RuleReader } from './schema';
 
 import confirmshamingJson from './confirmshaming.json';
+import countdownJson from './countdown.json';
 import engineJson from './engine.json';
 import precheckedJson from './prechecked.json';
 import siteOverridesJson from './site-overrides.json';
@@ -55,6 +56,31 @@ export interface PrecheckedRules extends DetectorMeta {
   labelKeywords: RegExp[];
 }
 
+export interface CountdownRules extends DetectorMeta {
+  fix: { label: string; note: string };
+  /** Regexes with named groups `d`, `h`, `m`, `s`. `m` and `s` are required. */
+  timePatterns: RegExp[];
+  maxTextLength: number;
+  /** How far up from a text node to look for the element that holds the whole time. */
+  maxAncestorDepth: number;
+  /** Only flag timers that sit next to sales wording. */
+  requireSalesContext: boolean;
+  /** How much surrounding text to search for sales wording. */
+  contextLength: number;
+  /** How much surrounding text counts as the timer's own sentence. */
+  nearContextLength: number;
+  salesContext: RegExp[];
+  /** Wording in the timer's own sentence that marks a harmless timer (resend code, session, media). */
+  ignoreContext: RegExp[];
+  /** How many times a timer must be seen counting down before it can be flagged. */
+  minTicks: number;
+  toleranceSeconds: number;
+  /** A jump up of at least this many seconds, after counting down, is a loop. */
+  loopJumpSeconds: number;
+  maxRecordAgeHours: number;
+  maxStoredTimers: number;
+}
+
 /** Per-site adjustments, for sites where the generic heuristics need help. */
 export interface SiteOverride {
   /** Detectors to switch off on this site. */
@@ -75,6 +101,7 @@ export interface Rules {
   siteOverrides: Record<string, SiteOverride>;
   confirmshaming: ConfirmshamingRules;
   prechecked: PrecheckedRules;
+  countdown: CountdownRules;
 }
 
 /** The raw, unvalidated shape: one parsed JSON file per key. */
@@ -85,6 +112,7 @@ const BUNDLED: RawRules = {
   siteOverrides: siteOverridesJson,
   confirmshaming: confirmshamingJson,
   prechecked: precheckedJson,
+  countdown: countdownJson,
 };
 
 /** A copy of the bundled raw rule files. Tests use it to build broken variants. */
@@ -107,6 +135,7 @@ export function compileRules(raw: RawRules): Rules {
     siteOverrides: compileSiteOverrides(raw.siteOverrides),
     confirmshaming: compileConfirmshaming(raw.confirmshaming),
     prechecked: compilePrechecked(raw.prechecked),
+    countdown: compileCountdown(raw.countdown),
   };
 }
 
@@ -115,6 +144,7 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
   const byId: Partial<Record<DetectorId, DetectorMeta>> = {
     confirmshaming: rules.confirmshaming,
     prechecked: rules.prechecked,
+    countdown: rules.countdown,
   };
   return DETECTOR_IDS.flatMap((id) => (byId[id] ? [byId[id]] : []));
 }
@@ -221,6 +251,37 @@ function compileConfirmshaming(raw: unknown): ConfirmshamingRules {
     clickableSelector: r.selector('clickableSelector'),
     maxLabelLength: r.num('maxLabelLength', { min: 10, max: 1000 }),
     shamePatterns: r.regexList('shamePatterns'),
+  };
+}
+
+function compileCountdown(raw: unknown): CountdownRules {
+  const r = new RuleReader('countdown.json', raw);
+  const fix = r.obj('fix');
+  const timePatterns = r.regexList('timePatterns');
+  timePatterns.forEach((pattern, index) => {
+    // Each pattern must be able to yield minutes and seconds.
+    for (const group of ['m', 's']) {
+      if (!pattern.source.includes(`(?<${group}>`)) {
+        r.fail(`timePatterns[${index}]`, `must have a named group "${group}"`);
+      }
+    }
+  });
+  return {
+    ...readMeta(r, 'countdown'),
+    fix: { label: fix.str('label'), note: fix.str('note') },
+    timePatterns,
+    maxTextLength: r.num('maxTextLength', { min: 5, max: 1000 }),
+    maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
+    requireSalesContext: r.bool('requireSalesContext'),
+    contextLength: r.num('contextLength', { min: 20, max: 2000 }),
+    nearContextLength: r.num('nearContextLength', { min: 10, max: 2000 }),
+    salesContext: r.regexList('salesContext'),
+    ignoreContext: r.regexList('ignoreContext', { allowEmpty: true }),
+    minTicks: r.num('minTicks', { min: 1, max: 20 }),
+    toleranceSeconds: r.num('toleranceSeconds', { min: 0, max: 120 }),
+    loopJumpSeconds: r.num('loopJumpSeconds', { min: 1, max: 3600 }),
+    maxRecordAgeHours: r.num('maxRecordAgeHours', { min: 1, max: 24 * 30 }),
+    maxStoredTimers: r.num('maxStoredTimers', { min: 1, max: 5000 }),
   };
 }
 

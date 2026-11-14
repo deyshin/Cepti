@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { Controller } from '@/content/controller';
-import { loadSettings, onSettingsChanged, updateSettings } from '@/lib/ext-storage';
+import { loadSettings, loadTimerStore, onSettingsChanged, updateSettings } from '@/lib/ext-storage';
 import { isContentRequest, type BackgroundRequest } from '@/lib/messages';
 import { withHost } from '@/lib/settings';
 import { loadRules } from '@/rules';
@@ -18,7 +18,8 @@ export default defineContentScript({
   allFrames: false,
 
   async main(ctx) {
-    const settings = await loadSettings();
+    const rules = loadRules();
+    const [settings, store] = await Promise.all([loadSettings(), loadTimerStore(rules.countdown)]);
     if (ctx.isInvalid) return;
 
     const tell = (message: BackgroundRequest) => {
@@ -28,8 +29,9 @@ export default defineContentScript({
 
     const controller = new Controller({
       doc: document,
-      rules: loadRules(),
+      rules,
       settings,
+      store,
       hooks: {
         onCount: (count) => tell({ type: 'findings-count', count }),
         onOpenSettings: () => tell({ type: 'open-options' }),

@@ -1,6 +1,7 @@
 import type { Rules } from '@/rules';
 import type { Detector, DetectorId, Finding } from '@/types';
 import { createConfirmshamingDetector } from './confirmshaming';
+import { createCountdownDetector } from './countdown';
 import type { DetectorEnv } from './env';
 import { createPrecheckedDetector } from './prechecked';
 
@@ -12,6 +13,7 @@ export function createDetectors(rules: Rules, env: DetectorEnv): Detector[] {
   return [
     createPrecheckedDetector(rules.prechecked, env),
     createConfirmshamingDetector(rules.confirmshaming, env),
+    createCountdownDetector(rules.countdown, env),
   ];
 }
 
