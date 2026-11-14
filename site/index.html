@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cepti — the anti-deception platform</title>
+  <meta name="description" content="Cepti is a browser add-on that spots deceptive design on the pages you visit, explains it in plain words, and fixes it in one click. It works fully on your device.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#101828">
+  <link rel="canonical" href="https://cepti.app/">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Cepti">
+  <meta property="og:title" content="Cepti — the anti-deception platform">
+  <meta property="og:description" content="A browser add-on that spots deceptive design, explains it in plain words, and fixes it in one click. Fully on your device.">
+  <meta property="og:url" content="https://cepti.app/">
+  <meta property="og:image" content="https://cepti.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Cepti. The anti-deception platform. See the trick before it works.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="/" aria-label="Cepti, home">
+      <img src="/favicon.svg" alt="" width="32" height="32">
+      <span>Cepti</span>
+    </a>
+    <nav aria-label="Sections">
+      <ul class="nav">
+        <li><a href="#catches">What it catches</a></li>
+        <li><a href="#privacy">Privacy</a></li>
+        <li><a href="#status">Status</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="kicker">The anti-deception platform</p>
+        <h1>See the trick before it works.</h1>
+        <p class="lead">Cepti is a browser add-on that spots deceptive design on the pages you visit, explains it in plain words, and fixes it in one click.</p>
+        <p class="lead">It works fully on your device. Nothing you do is sent anywhere.</p>
+        <ul class="pills" aria-label="At a glance">
+          <li>In development</li>
+          <li>Chrome first</li>
+          <li>No account</li>
+          <li>Built to WCAG 2.2 AA</li>
+        </ul>
+        <p class="cta">
+          <a class="button primary" href="https://deon.website">See the tricks on Deon</a>
+          <a class="button" href="https://a11ypract.org">Built by a11ypract.org</a>
+        </p>
+        <p class="fine">Deon is our satire site, packed with these tricks on purpose. It is where Cepti gets tested.</p>
+      </div>
+
+      <figure class="demo" aria-labelledby="demo-caption">
+        <div class="demo-page">
+          <p class="demo-label">A page you might visit</p>
+          <div class="demo-modal">
+            <p class="demo-shout">WAIT! Get 20% off</p>
+            <p class="demo-sub">Your welcome gift is about to expire</p>
+            <p class="demo-yes">YES! Give me 20% off</p>
+            <p class="demo-no-row">
+              <span class="demo-badge" aria-hidden="true">1</span>
+              <span class="demo-no" id="demo-no">No thanks, I don’t want to save money</span>
+            </p>
+          </div>
+        </div>
+        <div class="demo-card">
+          <p class="demo-label">What Cepti shows you</p>
+          <h2 class="demo-title"><span class="num" aria-hidden="true">1</span> Guilt-trip button</h2>
+          <p class="sev"><span aria-hidden="true">◆</span> Medium concern</p>
+          <p>This button tries to make you feel bad for saying no. It only means “No thanks.”</p>
+          <p class="demo-state" id="demo-state" hidden><span aria-hidden="true">✓</span> Fixed</p>
+          <button class="button primary" type="button" id="demo-fix">Change the words to “No thanks”</button>
+          <p class="vh" role="status" id="demo-status"></p>
+        </div>
+        <figcaption id="demo-caption">A working example. Press the button, and the wording on the page changes. Press again to undo.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title">Spot it. Understand it. Fix it.</h2>
+      <ol class="steps">
+        <li>
+          <h3>Spot</h3>
+          <p>Each trick gets a numbered badge, right where it is on the page. A list in the corner shows them all.</p>
+        </li>
+        <li>
+          <h3>Understand</h3>
+          <p>Two plain sentences say what the trick is and why it matters. No jargon, no scare words.</p>
+        </li>
+        <li>
+          <h3>Fix</h3>
+          <p>One click unticks the box, rewrites the guilt trip, or hides the fake timer. One more click puts it back.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="catches" aria-labelledby="catches-title">
+    <div class="wrap">
+      <h2 id="catches-title">What it catches</h2>
+      <p class="section-lead">Seven tricks today. Each one is checked by simple, fixed rules. No AI is guessing.</p>
+      <ul class="cards">
+        <li>
+          <h3>Boxes ticked for you</h3>
+          <p>Insurance, add-ons, newsletters and “share with partners”, switched on before you chose.</p>
+          <p class="fix"><strong>Fix:</strong> untick it.</p>
+        </li>
+        <li>
+          <h3>Guilt-trip buttons</h3>
+          <p>“No thanks, I don’t want to save money.” A decline written to shame you.</p>
+          <p class="fix"><strong>Fix:</strong> make it say “No thanks”.</p>
+        </li>
+        <li>
+          <h3>Timers that start over</h3>
+          <p>A sale clock that resets when you reload, or runs out and quietly begins again.</p>
+          <p class="fix"><strong>Fix:</strong> hide it and say why.</p>
+        </li>
+        <li>
+          <h3>Pressure claims</h3>
+          <p>“Only 2 left!” “37 people are viewing this.” Flagged harder when the number jumps around.</p>
+          <p class="fix"><strong>Fix:</strong> dim it and mark it unverified.</p>
+        </li>
+        <li>
+          <h3>Hard-to-read renewal terms</h3>
+          <p>“Auto-renews until you cancel”, in tiny or pale text under a big free-trial button.</p>
+          <p class="fix"><strong>Fix:</strong> make it large, black on white.</p>
+        </li>
+        <li>
+          <h3>Lopsided consent choices</h3>
+          <p>A huge “Accept all” next to a faint “Reject” link, or no way to refuse at all.</p>
+          <p class="fix"><strong>Fix:</strong> make both choices look the same.</p>
+        </li>
+        <li>
+          <h3>Look-alike web addresses</h3>
+          <p>paypa1.com. rnicrosoft.com. Letters borrowed from other alphabets to copy a name you trust.</p>
+          <p class="fix"><strong>Fix:</strong> none. A clear warning before you type anything.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="privacy" class="band" aria-labelledby="privacy-title">
+    <div class="wrap two">
+      <div>
+        <h2 id="privacy-title">Private by design</h2>
+        <p class="section-lead">A tool against deception has to be the opposite of what it fights. These are rules the build is tested against, not promises.</p>
+      </div>
+      <ul class="checks">
+        <li><strong>Everything happens on your device.</strong> The add-on has no code that can make a network request.</li>
+        <li><strong>No analytics. No telemetry. No account.</strong></li>
+        <li><strong>It never reads what you type</strong> and never touches password fields.</li>
+        <li><strong>One permission: storage.</strong> For your settings, and so it can notice a timer that starts over.</li>
+        <li><strong>Every fix can be undone,</strong> every finding hidden, and any site paused.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="access-title">
+    <div class="wrap two">
+      <div>
+        <h2 id="access-title">Built for everyone who browses</h2>
+        <p class="section-lead">Cepti is made by an accessibility practice. Deceptive design hits hardest when a page is already hard to use, so the tool has to work for everyone.</p>
+      </div>
+      <ul class="checks">
+        <li><strong>Works from the keyboard,</strong> start to finish, with focus you can always see.</li>
+        <li><strong>Speaks to screen readers:</strong> named buttons, real headings, results announced.</li>
+        <li><strong>Never color alone.</strong> How serious a finding is, is written in words.</li>
+        <li><strong>Follows your settings:</strong> dark mode, reduced motion, high contrast.</li>
+        <li><strong>Plain language.</strong> Every explanation is two sentences at most, at a middle-school reading level.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="status" class="band" aria-labelledby="status-title">
+    <div class="wrap">
+      <h2 id="status-title">Where it stands</h2>
+      <ol class="roadmap">
+        <li class="now">
+          <h3><span class="tag">Now</span> Deceptive design</h3>
+          <p>The seven detectors above, the on-page list, and one-click fixes. Chrome first, Firefox after.</p>
+        </li>
+        <li>
+          <h3><span class="tag">Next</span> Terms and conditions</h3>
+          <p>Tell Cepti what you will not accept, like selling your data. It reads the terms when you sign up and quotes the clause that conflicts.</p>
+        </li>
+        <li>
+          <h3><span class="tag">Later</span> Report a trick</h3>
+          <p>Send a problem page to a11ypract, with everything personal masked and nothing sent until you have reviewed it.</p>
+        </li>
+        <li>
+          <h3><span class="tag">Later</span> Attention tools</h3>
+          <p>A speed bump for endless scrolling, and an honest count of your time.</p>
+        </li>
+      </ol>
+      <p class="fine">Cepti gives general information about design on web pages. It is not legal advice.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p><strong>Cepti</strong> is a project of <a href="https://a11ypract.org">a11ypract.org</a>, an accessibility practice.</p>
+    <p><a href="https://deon.website">Deon</a>: the satire site where these tricks live, so tools like this can be tested.</p>
+  </div>
+</footer>
+</body>
+</html>
