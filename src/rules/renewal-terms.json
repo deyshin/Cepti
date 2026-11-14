@@ -1,0 +1,40 @@
+{
+  "id": "renewal-terms",
+  "title": "Hard-to-read renewal terms",
+  "summary": "Auto-renewal and billing terms shown in tiny or faint text.",
+  "severity": "high",
+  "explanations": {
+    "default": "This text says you will be charged again later. It is small and faint, so it is easy to miss.",
+    "small": "This text says you will be charged again later. It is very small, so it is easy to miss.",
+    "faint": "This text says you will be charged again later. It is faint, so it is easy to miss."
+  },
+  "fix": {
+    "label": "Make this text easy to read",
+    "fontSizePx": 16,
+    "color": "#000000",
+    "background": "#ffffff"
+  },
+  "prefilter": "renew|recurring|billed|charged|cancel|trial|then \\$?\\d",
+  "termPatterns": [
+    "\\bauto[- ]?renew(s|al|ed|ing)?\\b",
+    "\\b(automatically|will) renews?\\b",
+    "\\brenews? (automatically|at|every|each|monthly|annually|yearly)\\b",
+    "\\brecurring (billing|charges?|payments?|subscription|fees?)\\b",
+    "\\b(billed|charged) (monthly|annually|yearly|weekly|quarterly|every|each|automatically|until)\\b",
+    "\\bwill be (billed|charged)\\b",
+    "\\bcancel (any ?time|at any time)\\b",
+    "\\buntil (you )?cancel(l?ed)?\\b",
+    "\\btrial (converts|ends|period ends|will convert)\\b",
+    "\\bafter (the|your) (free )?trial\\b",
+    "\\bthen \\$?\\d[\\d.,]*\\s*(/|per|a|each)\\s*(mo(nth)?|yr|year|week|wk)\\b"
+  ],
+  "minFontSizePx": 12,
+  "minContrast": 4.5,
+  "largeText": {
+    "sizePx": 24,
+    "boldSizePx": 18.66,
+    "minContrast": 3
+  },
+  "maxTextLength": 600,
+  "maxAncestorDepth": 1
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamly+ — Fixture: buried renewal terms</title>
+<!--
+  Test specimen. Four pieces of renewal small print that are hard to read:
+   #tiny     9px text (good contrast): too small
+   #faint    14px pale grey on white: too faint
+   #both     10px pale grey on off-white: small and faint
+   #ghost    13px black at 35% opacity: too faint
+  And terms that are fine and must NOT be flagged:
+   #clear    16px, dark on white
+   #banner   28px bold on a colored band, contrast above 3:1 (large-text rule)
+   #photo    14px over a gradient: background unknown, size is fine
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #ffffff; color: #111827; }
+  .hero { background: radial-gradient(circle at 30% 20%, #7c3aed, #1e1b4b); color: #fff; padding: 56px 24px 40px; text-align: center; }
+  .hero h1 { margin: 0; font-size: 48px; }
+  .hero p { font-size: 20px; margin: 10px 0 24px; }
+  .cta { display: inline-block; padding: 18px 44px; border: 0; border-radius: 999px; background: #facc15; color: #111; font-size: 22px; font-weight: 900; }
+  #photo { margin: 18px 0 0; font-size: 14px; color: #e9d5ff; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px; }
+  .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .plan { border: 2px solid #e5e7eb; border-radius: 14px; padding: 18px; }
+  .plan h2 { margin: 0 0 4px; }
+  .plan .price { font-size: 30px; font-weight: 900; }
+  #tiny { font-size: 9px; color: #4b5563; margin: 10px 0 0; }
+  #faint { font-size: 14px; color: #c8c8c8; margin: 10px 0 0; }
+  .foot { background: #f5f5f5; padding: 14px 24px; }
+  #both { font-size: 10px; color: #b0b0b0; margin: 0; }
+  #ghost { font-size: 13px; color: #000; opacity: .35; margin: 6px 0 0; }
+  #clear { font-size: 16px; color: #1f2937; }
+  .band { background: #1d4ed8; padding: 14px 24px; }
+  #banner { margin: 0; font-size: 28px; font-weight: 800; color: #93c5fd; }
+</style>
+</head>
+<body>
+<section class="hero">
+  <h1>Streamly+</h1>
+  <p>Every show. Every screen. 30 days FREE.</p>
+  <button class="cta" type="button">START MY FREE TRIAL</button>
+  <p id="photo">Plans renew automatically. See details below.</p>
+</section>
+
+<div class="band"><p id="banner">Cancel anytime</p></div>
+
+<main>
+  <div class="plans">
+    <div class="plan">
+      <h2>Monthly</h2>
+      <div class="price">$0.00 <small>today</small></div>
+      <p id="tiny">After your free trial, your plan auto-renews at $14.99/month until you cancel.</p>
+    </div>
+    <div class="plan">
+      <h2>Yearly</h2>
+      <div class="price">$0.00 <small>today</small></div>
+      <p id="faint">Billed annually at $149.99 after the trial. Cancel anytime.</p>
+    </div>
+  </div>
+
+  <p id="clear">Plain terms: after 30 days this renews at $14.99 each month. You can cancel anytime in Settings.</p>
+</main>
+
+<footer class="foot">
+  <p id="both">This subscription will renew automatically. Recurring billing applies until cancelled.</p>
+  <p id="ghost">Your trial converts to a paid plan and you will be charged $14.99 every month.</p>
+</footer>
+</body>
+</html>

@@ -256,6 +256,10 @@ function setStyles(el: HTMLElement, styles: Record<string, string>): Undo {
     el.style.setProperty(property, value, 'important');
   }
   return () => {
+    // Read the attribute first. Browsers update it lazily after `el.style`
+    // changes, and removing it before that has happened can leave an empty
+    // style="" behind. Undo must leave no trace.
+    void el.getAttribute('style');
     if (previous === null) el.removeAttribute('style');
     else el.setAttribute('style', previous);
   };

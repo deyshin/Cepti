@@ -15,6 +15,7 @@ import confirmshamingJson from './confirmshaming.json';
 import countdownJson from './countdown.json';
 import engineJson from './engine.json';
 import precheckedJson from './prechecked.json';
+import renewalTermsJson from './renewal-terms.json';
 import scarcityJson from './scarcity.json';
 import siteOverridesJson from './site-overrides.json';
 
@@ -108,6 +109,21 @@ export interface ScarcityRules extends DetectorMeta {
   };
 }
 
+export interface RenewalTermsRules extends DetectorMeta {
+  fix: { label: string; fontSizePx: number; color: string; background: string };
+  /** Cheap test a text node must pass before the term patterns are tried. */
+  prefilter: RegExp;
+  termPatterns: RegExp[];
+  /** Text smaller than this (computed px) is flagged. */
+  minFontSizePx: number;
+  /** Text with less contrast than this against its background is flagged. */
+  minContrast: number;
+  /** WCAG's large-text allowance: bigger text may have lower contrast. */
+  largeText: { sizePx: number; boldSizePx: number; minContrast: number };
+  maxTextLength: number;
+  maxAncestorDepth: number;
+}
+
 /** Per-site adjustments, for sites where the generic heuristics need help. */
 export interface SiteOverride {
   /** Detectors to switch off on this site. */
@@ -130,6 +146,7 @@ export interface Rules {
   prechecked: PrecheckedRules;
   countdown: CountdownRules;
   scarcity: ScarcityRules;
+  renewalTerms: RenewalTermsRules;
 }
 
 /** The raw, unvalidated shape: one parsed JSON file per key. */
@@ -142,6 +159,7 @@ const BUNDLED: RawRules = {
   prechecked: precheckedJson,
   countdown: countdownJson,
   scarcity: scarcityJson,
+  renewalTerms: renewalTermsJson,
 };
 
 /** A copy of the bundled raw rule files. Tests use it to build broken variants. */
@@ -166,6 +184,7 @@ export function compileRules(raw: RawRules): Rules {
     prechecked: compilePrechecked(raw.prechecked),
     countdown: compileCountdown(raw.countdown),
     scarcity: compileScarcity(raw.scarcity),
+    renewalTerms: compileRenewalTerms(raw.renewalTerms),
   };
 }
 
@@ -176,6 +195,7 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
     prechecked: rules.prechecked,
     countdown: rules.countdown,
     scarcity: rules.scarcity,
+    'renewal-terms': rules.renewalTerms,
   };
   return DETECTOR_IDS.flatMap((id) => (byId[id] ? [byId[id]] : []));
 }
@@ -341,6 +361,32 @@ function compileScarcity(raw: unknown): ScarcityRules {
       minReversals: changing.num('minReversals', { min: 1, max: 20 }),
       windowSeconds: changing.num('windowSeconds', { min: 5, max: 86_400 }),
     },
+  };
+}
+
+function compileRenewalTerms(raw: unknown): RenewalTermsRules {
+  const r = new RuleReader('renewal-terms.json', raw);
+  const fix = r.obj('fix');
+  const large = r.obj('largeText');
+  return {
+    ...readMeta(r, 'renewal-terms'),
+    fix: {
+      label: fix.str('label'),
+      fontSizePx: fix.num('fontSizePx', { min: 12, max: 40 }),
+      color: fix.str('color'),
+      background: fix.str('background'),
+    },
+    prefilter: r.regex('prefilter'),
+    termPatterns: r.regexList('termPatterns'),
+    minFontSizePx: r.num('minFontSizePx', { min: 6, max: 30 }),
+    minContrast: r.num('minContrast', { min: 1, max: 21 }),
+    largeText: {
+      sizePx: large.num('sizePx', { min: 10, max: 100 }),
+      boldSizePx: large.num('boldSizePx', { min: 10, max: 100 }),
+      minContrast: large.num('minContrast', { min: 1, max: 21 }),
+    },
+    maxTextLength: r.num('maxTextLength', { min: 20, max: 5000 }),
+    maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
   };
 }
 
