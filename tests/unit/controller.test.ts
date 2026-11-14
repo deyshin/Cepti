@@ -199,6 +199,28 @@ describe('fixing from the overlay', () => {
     expect(root.querySelectorAll('.badge')).toHaveLength(0);
   });
 
+  it('does not mistake its own untick, or a page script’s tick, for the user’s choice', async () => {
+    const page = await loadFixture('prechecked');
+    const { controller } = start(page.doc);
+    const id = controller.getState().findings[0]!.id;
+    const insurance = page.doc.querySelector<HTMLInputElement>('#insurance')!;
+
+    // Fix, then undo: the box is ticked again, and it is still a finding.
+    controller.fix(id);
+    expect(insurance.checked).toBe(false);
+    controller.undo(id);
+    expect(insurance.checked).toBe(true);
+    controller.runNow();
+    expect(controller.getState().findings.map((f) => f.status)).toEqual(['open', 'open', 'open', 'open', 'open']);
+
+    // A page script ticking a box (which fires a trusted `change`) is not a human choice either.
+    const giftwrap = page.doc.querySelector<HTMLInputElement>('#giftwrap')!;
+    giftwrap.click();
+    expect(giftwrap.checked).toBe(true);
+    controller.runNow();
+    expect(controller.getState().findings.map((f) => f.elementSelector)).toContain('#giftwrap');
+  });
+
   it('reports a finding as open again when the page undoes the fix', async () => {
     const page = await loadFixture('confirmshaming');
     const { controller } = start(page.doc);

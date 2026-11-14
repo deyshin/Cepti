@@ -87,6 +87,8 @@ export class Controller {
   private pendingSince = 0;
   private started = false;
   private active = false;
+  /** True while a fix or an undo of ours is changing the page. */
+  private acting = false;
   private lastCount = -1;
 
   constructor(options: ControllerOptions) {
@@ -184,7 +186,7 @@ export class Controller {
   undo(id: string): boolean {
     const entry = this.entries.get(id);
     if (!entry || entry.status !== 'fixed') return false;
-    entry.undo?.();
+    this.asOurselves(() => entry.undo?.());
     delete entry.undo;
     entry.status = 'open';
     this.render();
@@ -253,7 +255,9 @@ export class Controller {
     this.view.clearTimeout(this.timer);
     this.timer = 0;
     this.pendingSince = 0;
-    for (const entry of this.entries.values()) entry.undo?.();
+    this.asOurselves(() => {
+      for (const entry of this.entries.values()) entry.undo?.();
+    });
     this.entries.clear();
     this.overlay?.destroy();
     this.overlay = null;
@@ -273,14 +277,25 @@ export class Controller {
   };
 
   private readonly onUserEvent = (event: Event): void => {
-    if (!event.isTrusted || !this.active) return;
+    // Our own fixes click things too, and the browser marks the `change`
+    // event that follows a scripted click as trusted. Those are not the user.
+    if (!event.isTrusted || !this.active || this.acting) return;
     const target = event.target as Element | null;
     if (!target || target.nodeType !== 1 || isOurs(target)) return;
+    if (event.type !== 'click') {
+      // A `change` only tells us to look again. It is not proof of a human
+      // choice: page scripts that tick a box also produce a trusted `change`.
+      this.schedule();
+      return;
+    }
 
-    // Remember what the user touched: a box they ticked is their choice.
+    // A real click (mouse, touch or keyboard) is the user's own choice:
+    // remember what they touched, including the box behind a clicked label.
     const touched: Element[] = [target];
     const control = target.closest('input, [role="checkbox"], [role="switch"]');
     if (control) touched.push(control);
+    const labelled = (target.closest('label') as HTMLLabelElement | null)?.control;
+    if (labelled) touched.push(labelled);
     for (const el of touched) this.env.markTouched(el);
 
     // If they changed something a fix had changed, they have taken over.
@@ -367,7 +382,8 @@ export class Controller {
     const entry = this.entries.get(id);
     if (!entry || entry.status !== 'open' || !entry.finding.fix) return false;
     const el = this.elementOf(entry.finding);
-    const undo = el ? applyFix(el, entry.finding.fix) : null;
+    const fix = entry.finding.fix;
+    const undo = el ? this.asOurselves(() => applyFix(el, fix)) : null;
     if (!undo) return false;
     entry.status = 'fixed';
     entry.undo = undo;
@@ -437,6 +453,19 @@ export class Controller {
   }
 
   // --- helpers -------------------------------------------------------------
+
+  /**
+   * Runs a change we make to the page. While it runs, input events are not
+   * counted as the user's. Fixes act synchronously, so a simple flag is enough.
+   */
+  private asOurselves<T>(change: () => T): T {
+    this.acting = true;
+    try {
+      return change();
+    } finally {
+      this.acting = false;
+    }
+  }
 
   private elementOf(finding: Finding): Element | null {
     return this.env.elementFor(finding.id) ?? resolveSelector(this.doc, finding.elementSelector);

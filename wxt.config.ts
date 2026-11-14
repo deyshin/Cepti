@@ -21,6 +21,14 @@ export default defineConfig({
       },
     },
   },
+  vite: () => ({
+    build: {
+      // Vite's module-preload polyfill calls fetch(). It would only ever load
+      // the extension's own files, but "no network calls" is easier to prove
+      // when the bundle contains no network API at all.
+      modulePreload: { polyfill: false },
+    },
+  }),
   hooks: {
     // WXT takes the toolbar tooltip from the popup's <title>. The product name
     // must come from src/brand.ts instead, so set it here.

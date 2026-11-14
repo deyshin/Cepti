@@ -18,8 +18,16 @@ const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const EXTENSION_DIR = join(ROOT, '.output', 'chrome-mv3');
 const FIXTURES_DIR = join(ROOT, 'fixtures');
 
+export const EXTENSION_OUTPUT = EXTENSION_DIR;
+
 /** Hostnames that resolve to the local fixture server inside the test browser. */
-export const MAPPED_HOSTS = ['paypa1.com', 'rnicrosoft.com', 'xn--pypal-4ve.com', 'fernleaf-books.test'];
+export const MAPPED_HOSTS = [
+  'paypa1.com',
+  'paypall.com',
+  'rnicrosoft.com',
+  'xn--pypal-4ve.com',
+  'fernleaf-books.test',
+];
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -139,4 +147,33 @@ export async function openPanel(page: Page) {
   const panel = page.getByRole('region', { name: /finding/ });
   await expect(panel).toBeVisible();
   return panel;
+}
+
+/** The id of the tab that is in front. Ask before opening extension pages in new tabs. */
+export async function activeTabId(background: Worker): Promise<number> {
+  const id = await background.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return tab?.id ?? -1;
+  });
+  if (id < 0) throw new Error('no active tab');
+  return id;
+}
+
+/** Opens the toolbar popup in a tab of its own, showing the findings of `tabId`. */
+export async function openPopup(context: BrowserContext, extensionId: string, tabId: number): Promise<Page> {
+  const popup = await context.newPage();
+  await popup.setViewportSize({ width: 400, height: 800 });
+  await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
+  return popup;
+}
+
+export async function openOptions(context: BrowserContext, extensionId: string): Promise<Page> {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  return options;
+}
+
+/** The number shown on the toolbar button for a tab ('' when there is none). */
+export function toolbarBadge(background: Worker, tabId: number): Promise<string> {
+  return background.evaluate((id) => chrome.action.getBadgeText({ tabId: id }), tabId);
 }

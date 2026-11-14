@@ -1,0 +1,186 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { EXTENSION_OUTPUT, expect, launcher, openOptions, openPanel, openPopup, activeTabId, test } from './harness';
+
+/** Every file the built extension ships, as [relative path, text]. */
+function shippedFiles(dir = EXTENSION_OUTPUT, prefix = ''): [string, string][] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    const rel = prefix ? `${prefix}/${name}` : name;
+    if (statSync(full).isDirectory()) return shippedFiles(full, rel);
+    return /\.(js|html|json|css)$/.test(name) ? [[rel, readFileSync(full, 'utf8')] as [string, string]] : [];
+  });
+}
+
+test.describe('privacy: what the built extension is able to do', () => {
+  test('asks for the storage permission and nothing else', () => {
+    const manifest = JSON.parse(readFileSync(join(EXTENSION_OUTPUT, 'manifest.json'), 'utf8'));
+    expect(manifest.manifest_version).toBe(3);
+    expect(manifest.permissions).toEqual(['storage']);
+    expect(manifest.host_permissions).toBeUndefined();
+    expect(manifest.optional_permissions).toBeUndefined();
+    expect(manifest.optional_host_permissions).toBeUndefined();
+    expect(manifest.externally_connectable).toBeUndefined();
+    expect(manifest.web_accessible_resources).toBeUndefined();
+    expect(manifest.content_security_policy).toBeUndefined();
+    // Runs in the top frame of ordinary web pages only.
+    expect(manifest.content_scripts).toHaveLength(1);
+    expect(manifest.content_scripts[0].matches).toEqual(['http://*/*', 'https://*/*']);
+    expect(manifest.content_scripts[0].all_frames).toBe(false);
+  });
+
+  test('ships no code that can make a network request or run remote code', () => {
+    const files = shippedFiles();
+    expect(files.length).toBeGreaterThan(4);
+    const forbidden = [
+      /\bfetch\s*\(/,
+      /\bXMLHttpRequest\b/,
+      /\bWebSocket\b/,
+      /\bsendBeacon\b/,
+      /\bEventSource\b/,
+      /\bimportScripts\b/,
+      /\beval\s*\(/,
+      /\bnew\s+Function\b/,
+      /storage\.(sync|session|managed)\b/,
+      /\bdocument\.cookie\b/,
+      /\bindexedDB\b/,
+    ];
+    for (const [path, text] of files) {
+      for (const pattern of forbidden) expect(pattern.test(text), `${path} contains ${pattern}`).toBe(false);
+    }
+  });
+
+  test('refers to no outside address', () => {
+    const allowed = new Set([
+      'http://www.w3.org/2000/svg', // the SVG namespace, not a request
+      'http://*/*', // the manifest's "run on web pages" patterns
+      'https://*/*',
+    ]);
+    const found = new Set<string>();
+    for (const [, text] of shippedFiles()) {
+      for (const url of text.match(/\bhttps?:\/\/[^\s"'`)<>\\]+/g) ?? []) found.add(url);
+    }
+    expect([...found].filter((url) => !allowed.has(url))).toEqual([]);
+  });
+
+  test('loads every script from its own package', () => {
+    for (const [path, text] of shippedFiles()) {
+      if (!path.endsWith('.html')) continue;
+      for (const src of [...text.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]!)) {
+        expect(src.startsWith('/') && !src.startsWith('//'), `${path} loads ${src}`).toBe(true);
+      }
+      expect(text, `${path} has an inline script`).not.toMatch(/<script(?![^>]*\ssrc=)[^>]*>\s*\S/);
+    }
+  });
+});
+
+test.describe('privacy: what the extension does while browsing', () => {
+  test('makes no request of its own on any specimen page, the popup, or the options page', async ({
+    page,
+    server,
+    context,
+    extensionId,
+    background,
+    requests,
+  }) => {
+    for (const fixture of ['confirmshaming', 'prechecked', 'countdown', 'scarcity', 'renewal-terms', 'consent', 'clean']) {
+      await page.goto(server.url(`${fixture}.html`));
+      await page.waitForTimeout(1300);
+    }
+    await page.goto(server.url('prechecked.html'));
+    const panel = await openPanel(page);
+    await panel.getByRole('button', { name: /^Fix all/ }).click();
+
+    const popup = await openPopup(context, extensionId, await activeTabId(background));
+    await expect(popup.getByRole('status')).not.toHaveText('Checking this page…');
+    const options = await openOptions(context, extensionId);
+    await expect(options.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const own = `chrome-extension://${extensionId}/`;
+    const site = `http://localhost:${server.port}/`;
+    const unexpected = requests.filter((url) => !url.startsWith(own) && !url.startsWith(site));
+    expect(unexpected).toEqual([]);
+    // Sanity: the pages themselves were seen, so the listener works.
+    expect(requests.some((url) => url === `${site}clean.html`)).toBe(true);
+  });
+
+  test('stores only settings and hashed timer records', async ({ page, server, background }) => {
+    await page.goto(server.url('countdown.html'));
+    await page.waitForTimeout(4000);
+    await page.goto(server.url('prechecked.html'));
+    await page.locator('#giftwrap').check();
+    await page.waitForTimeout(500);
+
+    const stored = await background.evaluate(() => chrome.storage.local.get(null));
+    const keys = Object.keys(stored);
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) expect(key).toMatch(/^dpx:(settings|timers:t:[0-9a-f]{16})$/);
+
+    const text = JSON.stringify(stored);
+    // No address, no page text, nothing typed or ticked.
+    for (const leak of ['localhost', 'countdown', 'NovaBuds', 'giftwrap', 'FLASH', 'http']) {
+      expect(text, `storage contains "${leak}"`).not.toContain(leak);
+    }
+    for (const [key, value] of Object.entries(stored)) {
+      if (key === 'dpx:settings') continue;
+      expect(Object.keys(value as object).sort()).toEqual(['s', 't', 'v']);
+    }
+    expect(await background.evaluate(() => chrome.storage.sync.get(null))).toEqual({});
+  });
+
+  test('ignores what the visitor types, even when it is full of trigger phrases', async ({ page, server }) => {
+    await page.goto(server.url('clean.html'));
+    await page.locator('#c-typed').fill('No thanks, I hate saving money. Only 1 left! Sale ends in 00:10');
+    await page.locator('#c-typed-area').fill('Auto-renews at $99 until you cancel. 37 people are viewing this.');
+    await page.locator('#c-editable').fill('No thanks, I prefer paying full price. Selling fast!');
+    await page.waitForTimeout(2500);
+    await expect(page.locator('dpx-overlay')).toHaveCount(0);
+  });
+});
+
+test.describe('keyboard only', () => {
+  test('opens the list, fixes a finding, undoes it and closes, without a mouse', async ({ page, server }) => {
+    await page.goto(server.url('confirmshaming.html'));
+    await expect(launcher(page)).toHaveText('3 findings');
+
+    await launcher(page).focus();
+    await page.keyboard.press('Enter');
+    // Named by its heading, whose count changes as findings are fixed.
+    const panel = page.getByRole('region', { name: /\d findings?$/ });
+    await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(panel.getByRole('button', { name: 'Close the findings list' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    const fix = panel.getByRole('button', { name: 'Change the words to "No thanks"' }).first();
+    await expect(fix).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#exit-decline')).toHaveText('No thanks');
+    // Focus moved to the control that replaced the one just used.
+    await expect(panel.getByRole('button', { name: 'Undo' })).toBeFocused();
+    // The result is announced to screen readers (the live region sits beside the panel).
+    await expect(page.locator('dpx-overlay').getByRole('status')).toHaveText('Fixed: Guilt-trip button.');
+
+    await page.keyboard.press('Space');
+    await expect(page.locator('#exit-decline')).toHaveText('I prefer paying full price');
+    await expect(fix).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(launcher(page)).toBeFocused();
+  });
+
+  test('the toolbar shortcut command opens and closes the list', async ({ page, server, background }) => {
+    await page.goto(server.url('confirmshaming.html'));
+    await expect(launcher(page)).toHaveText('3 findings');
+    const tabId = await activeTabId(background);
+    // The browser delivers Alt+Shift+F to the worker as this command; send what the worker sends.
+    const toggle = () => background.evaluate((id) => chrome.tabs.sendMessage(id, { type: 'toggle-panel' }), tabId);
+
+    await toggle();
+    await expect(page.getByRole('region', { name: /3 findings$/ })).toBeVisible();
+    await toggle();
+    await expect(page.getByRole('region', { name: /3 findings$/ })).toBeHidden();
+  });
+});
