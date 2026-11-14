@@ -43,11 +43,13 @@ src/
   rules/*.json             all tunables; rules/index.ts validates and compiles them
   detectors/               one file per detector + index.ts registry
   fixes/                   applies and undoes FixActions
-  overlay/                 shadow-DOM badges, side panel, lookalike banner
-  lib/                     shared helpers (dom, color, selector, text, settings, messages)
+  overlay/                 shadow-DOM badges, side panel, lookalike banner, shared finding card
+  content/controller.ts    runs detectors, re-runs on MutationObserver (debounced), drives the overlay
+  lib/                     shared helpers (dom, color, selector, text, hostname, settings, messages)
+  ui/                      shared pieces of the popup and options page
   entrypoints/
-    content/               runs detectors, re-runs on MutationObserver (debounced), draws overlay
-    background/            service worker: badge count per tab, settings, messaging
+    content/               content script: glue between the controller and extension APIs
+    background/            service worker: badge count per tab, messaging
     popup/                 findings for the current tab, toggle per detector, "Fix all"
     options/               settings page
 fixtures/*.html            one realistic specimen per detector + clean.html (zero findings)
@@ -57,7 +59,8 @@ site/                      the cepti.app one-pager (static, deployed by Vercel)
 ```
 
 The spec's `content/`, `background/`, `popup/`, `options/` are WXT entrypoints, so they sit
-under `src/entrypoints/`.
+under `src/entrypoints/`. Entrypoints stay thin: logic lives in modules that take their
+dependencies as arguments, so it can be tested on a plain document without the extension.
 
 ## Detectors
 
@@ -107,7 +110,27 @@ npm run lint         # tsc --noEmit + convention linter
 npm test             # Vitest, browser mode
 npm run test:e2e     # build, then Playwright with the extension loaded
 npm run check        # all of the above
+npm run fixtures     # serve fixtures/ on localhost for manual testing
+npm run icons        # re-render public/icon/*.png from public/icon.svg
 ```
+
+## Things that have bitten us
+
+- **A scripted `.click()` makes the browser fire a *trusted* `change` event.** So
+  `event.isTrusted` on `change` does not mean a human did it. Only a trusted `click` counts
+  as the user's choice, and the controller ignores input events while it is applying a fix
+  (`asOurselves`).
+- **The `style` attribute is updated lazily.** After `el.style.setProperty(…)`, calling
+  `removeAttribute('style')` without reading the attribute first can leave `style=""`
+  behind. Undo must leave no trace, so `setStyles` reads before it removes.
+- **Climbing from a text node to an ancestor over-matches.** A price in a product card
+  would get the whole card flagged for a claim in one badge. Use `findInnermostByText`.
+- **An entry animation makes text invisible to `textContrast` for a moment** (opacity 0 is
+  counted). Wait for the animation in tests.
+- **Vite adds a module-preload polyfill that calls `fetch()`.** It is switched off in
+  `wxt.config.ts`; an end-to-end test checks the bundle has no network API.
+- **Config files and `tests/e2e` are not type-checked** (they need `@types/node`, which is
+  not an approved dependency). Keep them simple.
 
 ## Working agreements
 

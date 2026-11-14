@@ -21,6 +21,7 @@
     "test:e2e": "wxt build && playwright test",
     "check": "npm run lint && npm run test && npm run test:e2e",
     "icons": "node scripts/make-icons.mjs",
+    "fixtures": "node scripts/serve-fixtures.mjs",
     "postinstall": "wxt prepare"
   },
   "devDependencies": {
