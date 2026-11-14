@@ -90,6 +90,21 @@ All of the above. The first time, Playwright needs its browser:
 npx playwright install chromium
 ```
 
+### Deon Bench
+
+[Deon](https://deon.website) is the sister project: a satire site full of deceptive design.
+Its Lab has one pattern per page and a manifest of the right answers, and its pages do not
+say what they demonstrate. That makes it a blind test for the detectors here.
+
+With a built checkout of Deon next to this repo (`../deon/dist`), or `DEON_DIST` pointing
+at one, `npm run test:e2e` also runs the bench: the extension must report exactly the
+deceptive elements on every specimen, and nothing on the fair twins or the honest controls.
+Without a copy of Deon, the bench is skipped.
+
+```bash
+DEON_DIST=../deon/dist npm run test:e2e
+```
+
 ## Privacy
 
 These are hard constraints, not goals. Tests fail if they are broken.
