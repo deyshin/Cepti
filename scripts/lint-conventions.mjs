@@ -55,7 +55,7 @@ const rules = [
     id: 'no-typed-values',
     why: 'Never read what the user typed. Use buttonLabel() in src/lib/dom.ts for button captions.',
     pattern: /\.value\b/,
-    only: /^src\/(detectors|overlay|fixes|entrypoints\/content)\//,
+    only: /^src\/(detectors|overlay|fixes|content|entrypoints\/content)\//,
   },
 ];
 

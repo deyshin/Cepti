@@ -1,0 +1,28 @@
+{
+  "id": "prechecked",
+  "title": "Box ticked for you",
+  "summary": "Boxes ticked in advance that add a cost or share your details.",
+  "severity": "medium",
+  "explanations": {
+    "default": "This box was ticked before you chose anything. Leave it ticked and you may pay more or share your details."
+  },
+  "fix": {
+    "label": "Untick this box"
+  },
+  "controlSelector": "input[type=\"checkbox\"], [role=\"checkbox\"], [role=\"switch\"]",
+  "maxLabelLength": 300,
+  "labelKeywords": [
+    "\\badd[- ]?ons?\\b",
+    "\\binsurance\\b",
+    "\\bprotection plan\\b",
+    "\\bwarrant(y|ies)\\b",
+    "\\bsubscri(be|ption)s?\\b",
+    "\\bnewsletters?\\b",
+    "\\bmarketing\\b",
+    "\\bpromotional\\b",
+    "\\bspecial offers?\\b",
+    "\\bshar(e|ing)\\b",
+    "\\bpartners?\\b",
+    "\\bthird[- ]part(y|ies)\\b"
+  ]
+}

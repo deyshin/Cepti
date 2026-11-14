@@ -1,0 +1,142 @@
+import { createServer, type Server } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { extname, join, normalize, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
+
+/**
+ * End-to-end harness: a real Chromium with the built, unpacked extension
+ * loaded, pointed at the pages in `fixtures/` served from a local web server.
+ *
+ * Nothing here talks to the internet. The browser is started with no proxy,
+ * and a few made-up hostnames are mapped to this machine so the
+ * lookalike-domain detector can be tested against a real address bar.
+ */
+
+const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const EXTENSION_DIR = join(ROOT, '.output', 'chrome-mv3');
+const FIXTURES_DIR = join(ROOT, 'fixtures');
+
+/** Hostnames that resolve to the local fixture server inside the test browser. */
+export const MAPPED_HOSTS = ['paypa1.com', 'rnicrosoft.com', 'xn--pypal-4ve.com', 'fernleaf-books.test'];
+
+const MIME: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
+export interface FixtureServer {
+  port: number;
+  /** URL of a fixture page on localhost, e.g. `url('clean.html')`. */
+  url(path: string): string;
+  /** URL of a fixture page as seen under another hostname (must be in MAPPED_HOSTS). */
+  urlOn(hostname: string, path: string): string;
+}
+
+async function startServer(): Promise<{ server: Server; port: number }> {
+  const server = createServer(async (request, response) => {
+    try {
+      const pathname = decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname);
+      const file = normalize(join(FIXTURES_DIR, pathname === '/' ? 'clean.html' : pathname));
+      if (!file.startsWith(FIXTURES_DIR)) throw new Error('outside fixtures');
+      const body = await readFile(file);
+      response.writeHead(200, {
+        'content-type': MIME[extname(file)] ?? 'application/octet-stream',
+        'cache-control': 'no-store',
+      });
+      response.end(body);
+    } catch {
+      response.writeHead(404, { 'content-type': 'text/plain' });
+      response.end('not found');
+    }
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('server has no port');
+  return { server, port: address.port };
+}
+
+interface Fixtures {
+  context: BrowserContext;
+  page: Page;
+  server: FixtureServer;
+  /** The extension's background service worker. */
+  background: Worker;
+  extensionId: string;
+  /** Every URL the browser asked for during the test (pages, workers, the extension). */
+  requests: string[];
+}
+
+export const test = base.extend<Fixtures>({
+  server: async ({}, use) => {
+    const { server, port } = await startServer();
+    await use({
+      port,
+      url: (path) => `http://localhost:${port}/${path}`,
+      urlOn: (hostname, path) => `http://${hostname}:${port}/${path}`,
+    });
+    // The browser keeps connections alive; do not wait for them to time out.
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  },
+
+  requests: async ({}, use) => {
+    await use([]);
+  },
+
+  context: async ({ requests }, use) => {
+    if (!existsSync(join(EXTENSION_DIR, 'manifest.json'))) {
+      throw new Error(`No built extension at ${EXTENSION_DIR}. Run "npm run build" first (npm run test:e2e does).`);
+    }
+    const context = await chromium.launchPersistentContext('', {
+      // The full browser in new headless mode: the old headless shell cannot load extensions.
+      channel: 'chromium',
+      headless: !process.env.HEADED,
+      viewport: { width: 1280, height: 800 },
+      args: [
+        `--disable-extensions-except=${EXTENSION_DIR}`,
+        `--load-extension=${EXTENSION_DIR}`,
+        '--no-proxy-server',
+        `--host-resolver-rules=${MAPPED_HOSTS.map((host) => `MAP ${host} 127.0.0.1`).join(', ')}`,
+      ],
+    });
+    context.on('request', (request) => requests.push(request.url()));
+    await use(context);
+    await context.close();
+  },
+
+  background: async ({ context }, use) => {
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    await use(worker);
+  },
+
+  extensionId: async ({ background }, use) => {
+    await use(new URL(background.url()).host);
+  },
+
+  page: async ({ context, background: _background }, use) => {
+    // Waiting for the worker first means the extension is fully loaded before any page is.
+    const page = context.pages()[0] ?? (await context.newPage());
+    await use(page);
+  },
+});
+
+export { expect };
+
+/** The on-page launcher button ("3 findings"). */
+export function launcher(page: Page) {
+  return page.locator('.launcher');
+}
+
+/** Opens the findings panel and returns it. */
+export async function openPanel(page: Page) {
+  await launcher(page).click();
+  const panel = page.getByRole('region', { name: /finding/ });
+  await expect(panel).toBeVisible();
+  return panel;
+}

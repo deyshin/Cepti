@@ -1,0 +1,30 @@
+{
+  "id": "confirmshaming",
+  "title": "Guilt-trip button",
+  "summary": "Decline buttons worded to make you feel bad for saying no.",
+  "severity": "medium",
+  "explanations": {
+    "default": "This button tries to make you feel bad for saying no. It only means \"No thanks.\""
+  },
+  "fix": {
+    "label": "Change the words to \"No thanks\"",
+    "replacement": "No thanks"
+  },
+  "clickableSelector": "a, button, [role=\"button\"], [role=\"link\"], input[type=\"button\"], input[type=\"submit\"], [onclick]",
+  "maxLabelLength": 140,
+  "shamePatterns": [
+    "\\bi (do not|don'?t|dont) (want|need|like|care|deserve)\\b.{0,60}\\b(sav(e|ing|ings)|money|discounts?|deals?|offers?|free|better|improv|grow|health|success|protect|secur|safe|smart|rich|bargains?|coupons?|rewards?|gifts?|bonus|win|traffic|customers|sales|leads|happ|fit)",
+    "\\bi (do not|don'?t|dont) (care about|value) (my|our|the) (health|safety|security|privacy|family|future|money|savings|business)\\b",
+    "\\bi(('?d| would) rather| prefer)( to)? pay(ing)?\\b.{0,20}\\b(full[ -]?price|more|extra|double|too much|retail)",
+    "\\bi(('?d| would) rather| prefer to) (miss out|lose|waste|stay|remain|be)\\b.{0,30}\\b(out|money|uninformed|ignorant|broke|poor|unhealthy|behind|dark|unprotected|unsafe|boring)",
+    "\\bi hate\\b",
+    "\\bi (like|love|enjoy) (paying|wasting|losing|missing|being (broke|poor|unhealthy|uninformed|boring|left (out|behind)))\\b",
+    "\\bi (want|like|love|choose) to (pay|spend|waste) (more|full[ -]?price|extra|money)\\b",
+    "\\bi('?m| am) not interested in (sav|a better|being|improv|grow|free|success|protect)",
+    "\\bi('?m| am) (fine|ok|okay|happy|good) (with )?(paying|missing|losing|wasting)\\b",
+    "\\bi('?m| am) (rich enough|already (perfect|rich)|not (smart|serious) enough)\\b",
+    "\\bi('?ll| will) (pay full[ -]?price|pay more|miss out|pass on (saving|free|the (savings?|discount|deal))|stay (uninformed|broke|ignorant|in the dark)|risk it|take (my|the) (chances|risk))\\b",
+    "\\bi (have|make|earn) (enough|plenty of|too much) (money|customers|traffic|sales)\\b",
+    "\\bi (already )?know everything\\b"
+  ]
+}

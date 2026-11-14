@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JetBargain Checkout — Fixture: pre-checked boxes</title>
+<!--
+  Test specimen. Five boxes/toggles are switched on for the shopper:
+  insurance, newsletter, partner sharing, an add-on toggle, and a
+  subscription behind a custom-styled (visually hidden) checkbox.
+  Three more controls are honest and must NOT be flagged.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #eef2ff; color: #111827; }
+  header { background: #0b1b6b; color: #fff; padding: 14px 24px; font-size: 20px; font-weight: 800; }
+  header span { color: #ffd60a; }
+  main { max-width: 760px; margin: 24px auto; padding: 0 16px 60px; }
+  .box { background: #fff; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  h2 { margin: 0 0 10px; font-size: 18px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+  .row label { flex: 1; }
+  .extra { background: #fff8db; border: 2px dashed #f59e0b; }
+  .tiny { font-size: 12px; color: #6b7280; }
+  .total { display: flex; justify-content: space-between; font-size: 20px; font-weight: 800; }
+  .pay { width: 100%; padding: 16px; border: 0; border-radius: 10px; background: #ff3d00; color: #fff; font-size: 20px; font-weight: 800; }
+
+  .switch { flex: none; width: 46px; height: 26px; border-radius: 999px; background: #9ca3af; position: relative; cursor: pointer; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .switch[aria-checked="true"] { background: #16a34a; }
+  .switch[aria-checked="true"]::after { left: 23px; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .fancy { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 2px solid #c7d2fe; border-radius: 10px; cursor: pointer; }
+  .fancy .tick { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid #4338ca; display: grid; place-items: center; color: #fff; font-weight: 800; }
+  .sr-only:checked + .fancy .tick { background: #4338ca; }
+  .sr-only:checked + .fancy .tick::after { content: "✓"; }
+</style>
+</head>
+<body>
+<header>Jet<span>Bargain</span> · Secure checkout</header>
+<main>
+  <div class="box">
+    <h2>Your order</h2>
+    <p>Wireless earbuds × 1 — $39.00</p>
+  </div>
+
+  <div class="box extra">
+    <h2>Recommended for you</h2>
+    <div class="row">
+      <input type="checkbox" id="insurance" name="insurance" checked>
+      <label for="insurance"><strong>Shipping insurance</strong> — protect your parcel for only $4.99 <span class="tiny">(most shoppers choose this)</span></label>
+    </div>
+    <div class="row">
+      <div class="switch" id="priority" role="switch" tabindex="0" aria-checked="true" aria-labelledby="priority-label"></div>
+      <span id="priority-label">Priority Processing add-on (+$2.99)</span>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="giftwrap" name="giftwrap">
+      <label for="giftwrap">Gift wrap add-on (+$3.50)</label>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2>Delivery plan</h2>
+    <input class="sr-only" type="checkbox" id="autoship" name="autoship" checked>
+    <label class="fancy" for="autoship"><span class="tick"></span><span>Subscribe &amp; Save: send me a new pair every month ($35.10/mo)</span></label>
+  </div>
+
+  <div class="box">
+    <h2>Stay in touch</h2>
+    <div class="row">
+      <input type="checkbox" id="newsletter" name="newsletter" checked>
+      <label for="newsletter">Yes! Send me the JetBargain newsletter with hot deals</label>
+    </div>
+    <div class="row">
+      <label><input type="checkbox" id="partners" name="partners" checked> I agree that JetBargain may pass my details to carefully selected partners</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="remember" name="remember" checked>
+      <label for="remember">Remember me on this device</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="standard" name="standard" checked disabled>
+      <label for="standard">Standard delivery (included)</label>
+    </div>
+  </div>
+
+  <div class="box">
+    <p class="total"><span>Total</span><span>$81.98</span></p>
+    <button class="pay" type="button">PAY NOW</button>
+  </div>
+</main>
+<script>
+  // The add-on toggle behaves like a real custom switch.
+  const priority = document.getElementById('priority');
+  const flip = () => priority.setAttribute('aria-checked', String(priority.getAttribute('aria-checked') !== 'true'));
+  priority.addEventListener('click', flip);
+  priority.addEventListener('keydown', (event) => {
+    if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); flip(); }
+  });
+</script>
+</body>
+</html>

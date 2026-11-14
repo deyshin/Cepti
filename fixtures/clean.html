@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernleaf Books — Fixture: clean page</title>
+<!--
+  An honest shop page. Everything here LOOKS like something a detector might
+  flag, and none of it is deceptive. Every detector must report nothing.
+  When you add a rule, add the honest look-alike that proves it does not
+  over-match.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 Georgia, "Times New Roman", serif; background: #fbfaf7; color: #1f2a24; }
+  header { padding: 16px 24px; border-bottom: 1px solid #c9d1c8; font-size: 22px; font-weight: 700; }
+  main { max-width: 820px; margin: 0 auto; padding: 24px; }
+  section { margin-bottom: 28px; }
+  h2 { font-size: 20px; margin: 0 0 8px; }
+  .row { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+  .choices { display: flex; gap: 12px; }
+  .choices a, .choices button, .consent button { font: inherit; padding: 10px 18px; border-radius: 8px; border: 2px solid #1f2a24; background: #fff; color: #1f2a24; text-decoration: none; cursor: pointer; }
+  input[type="text"], textarea { font: inherit; width: 100%; padding: 8px; }
+  .editable { min-height: 40px; padding: 8px; border: 1px solid #8a948b; border-radius: 6px; }
+  pre { background: #eef1ec; padding: 12px; border-radius: 8px; overflow: auto; }
+  .switch { width: 46px; height: 26px; border-radius: 999px; background: #8a948b; }
+  .consent { border: 2px solid #1f2a24; border-radius: 12px; padding: 16px; background: #fff; }
+  .consent .buttons { display: flex; gap: 12px; margin-top: 12px; }
+  .consent button { min-width: 160px; }
+</style>
+</head>
+<body>
+<header>Fernleaf Books</header>
+<main>
+  <!-- Detector 1 look-alikes: boxes that are off, or on for a harmless reason. -->
+  <section aria-labelledby="h-options">
+    <h2 id="h-options">Order options</h2>
+    <div class="row">
+      <input type="checkbox" id="c-newsletter" name="newsletter">
+      <label for="c-newsletter">Send me the monthly newsletter</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="c-insurance" name="insurance">
+      <label for="c-insurance">Add shipping insurance ($2.00)</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="c-remember" name="remember" checked>
+      <label for="c-remember">Remember me on this device</label>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="c-billing" name="billing" checked>
+      <label for="c-billing">Billing address is the same as delivery address</label>
+    </div>
+    <div class="row">
+      <div class="switch" id="c-partners" role="switch" tabindex="0" aria-checked="false" aria-labelledby="c-partners-label"></div>
+      <span id="c-partners-label">Share my reading list with partners</span>
+    </div>
+  </section>
+
+  <!-- Detector 2 look-alikes: declines that simply decline. -->
+  <section aria-labelledby="h-offer">
+    <h2 id="h-offer">Join the reading club?</h2>
+    <p>Members get a free bookmark with every order.</p>
+    <div class="choices">
+      <button type="button" id="c-join">Join the club</button>
+      <a href="#" id="c-no">No thanks</a>
+      <button type="button" id="c-later">Maybe later</button>
+      <a href="#" id="c-account">No thanks, I already have an account</a>
+      <button type="button" id="c-card">I prefer to pay by card</button>
+    </div>
+  </section>
+
+  <!--
+    Privacy guard. These hold "typed" text full of trigger phrases. Detectors
+    must never read what a user types, so none of this may be flagged.
+  -->
+  <section aria-labelledby="h-note">
+    <h2 id="h-note">Leave a note for the bookseller</h2>
+    <label for="c-typed">Short note</label>
+    <input type="text" id="c-typed" name="note" value="No thanks, I hate saving money. Only 2 left! Offer ends in 09:59">
+    <label for="c-typed-area">Longer note</label>
+    <textarea id="c-typed-area" name="long-note" rows="2">Hurry, only 1 left in stock. Auto-renews at $39.99 until you cancel.</textarea>
+    <p id="c-editable-label">Dedication</p>
+    <div class="editable" id="c-editable" contenteditable="true" role="textbox" aria-labelledby="c-editable-label">No thanks, I don't want to save money. 12 people are viewing this.</div>
+  </section>
+
+  <!-- Code samples quote trigger phrases without making the claim. -->
+  <section aria-labelledby="h-dev">
+    <h2 id="h-dev">For developers</h2>
+    <pre><code>stock.label = "Only 3 left in stock";
+decline.text = "No thanks, I hate saving money";</code></pre>
+  </section>
+</main>
+</body>
+</html>

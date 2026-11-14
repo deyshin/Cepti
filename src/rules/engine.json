@@ -1,0 +1,6 @@
+{
+  "debounceMs": 400,
+  "minIntervalMs": 1000,
+  "maxFindingsPerDetector": 25,
+  "excerptLength": 90
+}
