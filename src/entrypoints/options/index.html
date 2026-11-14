@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The product name is added by main.ts from src/brand.ts. -->
+    <title>Settings</title>
+    <meta name="manifest.open_in_tab" content="true" />
+  </head>
+  <body class="root options">
+    <header class="page-head">
+      <img src="/icon.svg" alt="" width="28" height="28" />
+      <h1 class="page-title" id="title">Settings</h1>
+    </header>
+
+    <main class="page-main">
+      <p class="status" id="saved" role="status"></p>
+
+      <section aria-labelledby="detectors-heading">
+        <h2 class="section-title" id="detectors-heading">What to look for</h2>
+        <p class="hint" id="detectors-help"></p>
+        <div id="detectors" role="group" aria-labelledby="detectors-heading"></div>
+      </section>
+
+      <section aria-labelledby="display-heading">
+        <h2 class="section-title" id="display-heading">On the page</h2>
+        <div class="check">
+          <input type="checkbox" id="badges" />
+          <label for="badges">
+            <span class="name" id="badges-label">Show numbered badges next to findings</span>
+            <span class="desc" id="badges-help"></span>
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="paused-heading">
+        <h2 class="section-title" id="paused-heading">Paused sites</h2>
+        <p class="hint" id="paused-help"></p>
+        <p class="prose" id="paused-empty" hidden></p>
+        <ul class="host-list" id="paused-list"></ul>
+      </section>
+
+      <section aria-labelledby="trusted-heading">
+        <h2 class="section-title" id="trusted-heading">Sites you chose to stay on</h2>
+        <p class="hint" id="trusted-help"></p>
+        <p class="prose" id="trusted-empty" hidden></p>
+        <ul class="host-list" id="trusted-list"></ul>
+      </section>
+
+      <section aria-labelledby="privacy-heading">
+        <h2 class="section-title" id="privacy-heading">Privacy</h2>
+        <div id="privacy"></div>
+        <p class="prose" id="timer-count"></p>
+        <button class="btn" type="button" id="forget-timers">Forget remembered timers</button>
+      </section>
+
+      <section aria-labelledby="about-heading">
+        <h2 class="section-title" id="about-heading">About</h2>
+        <p class="prose" id="version"></p>
+        <p class="prose" id="built-by"></p>
+      </section>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

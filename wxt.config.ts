@@ -21,4 +21,11 @@ export default defineConfig({
       },
     },
   },
+  hooks: {
+    // WXT takes the toolbar tooltip from the popup's <title>. The product name
+    // must come from src/brand.ts instead, so set it here.
+    'build:manifestGenerated': (_wxt, manifest) => {
+      if (manifest.action) manifest.action.default_title = PRODUCT_NAME;
+    },
+  },
 });

@@ -12,6 +12,7 @@ export type ContentRequest =
   | { type: 'undo'; id: string }
   | { type: 'dismiss'; id: string }
   | { type: 'fix-all' }
+  | { type: 'restore-dismissed' }
   | { type: 'show'; id: string }
   | { type: 'toggle-panel' };
 
@@ -29,8 +30,24 @@ export type BackgroundRequest =
   | { type: 'open-options' }
   | { type: 'leave-page' };
 
-const CONTENT_TYPES = new Set(['get-state', 'fix', 'undo', 'dismiss', 'fix-all', 'show', 'toggle-panel']);
+const CONTENT_TYPES = new Set([
+  'get-state',
+  'fix',
+  'undo',
+  'dismiss',
+  'fix-all',
+  'restore-dismissed',
+  'show',
+  'toggle-panel',
+]);
 const BACKGROUND_TYPES = new Set(['findings-count', 'open-options', 'leave-page']);
+
+/** True when a reply from a tab has the shape of a `PageState`. */
+export function isPageState(value: unknown): value is PageState {
+  if (typeof value !== 'object' || value === null) return false;
+  const state = value as Record<string, unknown>;
+  return typeof state.hostname === 'string' && typeof state.paused === 'boolean' && Array.isArray(state.findings);
+}
 
 export function isContentRequest(message: unknown): message is ContentRequest {
   return hasType(message) && CONTENT_TYPES.has(message.type);

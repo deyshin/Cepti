@@ -2,7 +2,8 @@ import { PRODUCT_NAME } from '@/brand';
 import { anchorRect, viewOf } from '@/lib/dom';
 import { ATTR_UI, OVERLAY_TAG } from '@/lib/ns';
 import { STRINGS as S } from '@/lib/strings';
-import type { FindingView, Severity } from '@/types';
+import type { FindingView } from '@/types';
+import { createFindingItem, findingsSignature, h, svgIcon } from './finding-item';
 import { overlayCss } from './styles';
 
 /**
@@ -58,7 +59,6 @@ const HOST_STYLE = [
   .map((declaration) => `${declaration} !important`)
   .join('; ');
 
-const SEVERITY_ICON: Record<Severity, string> = { high: '▲', medium: '◆', low: '●' };
 const BADGE_SIZE = 26;
 const BADGE_GAP = 4;
 const SPOTLIGHT_MS = 1800;
@@ -288,25 +288,11 @@ export class Overlay {
     attributes: Record<string, string> = {},
     ...children: (Node | string)[]
   ): HTMLElementTagNameMap[K] {
-    const node = this.doc.createElement(tag);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    node.append(...children);
-    return node;
+    return h(this.doc, tag, attributes, ...children);
   }
 
   private icon(path: string, size: number): SVGElement {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = this.doc.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', String(size));
-    svg.setAttribute('height', String(size));
-    svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('focusable', 'false');
-    const shape = this.doc.createElementNS(ns, 'path');
-    shape.setAttribute('d', path);
-    shape.setAttribute('fill', 'currentColor');
-    svg.append(shape);
-    return svg;
+    return svgIcon(this.doc, path, size);
   }
 
   // --- events --------------------------------------------------------------
@@ -447,71 +433,13 @@ export class Overlay {
     this.showHiddenButton.textContent = S.showHidden(dismissed);
     this.empty.hidden = visible.length > 0;
 
-    const signature = JSON.stringify(
-      visible.map((f) => [f.id, f.number, f.status, f.title, f.severity, f.plainExplanation, f.excerpt, f.fix?.label ?? '']),
-    );
+    const signature = findingsSignature(visible);
     if (signature === this.listSignature) return;
     this.listSignature = signature;
 
     const focusedKey = this.shadow.activeElement?.getAttribute('data-key') ?? null;
-    this.list.replaceChildren(...visible.map((finding) => this.renderItem(finding)));
+    this.list.replaceChildren(...visible.map((finding) => createFindingItem(this.doc, finding)));
     if (focusedKey) this.restoreFocus(focusedKey);
-  }
-
-  private renderItem(finding: FindingView): HTMLElement {
-    const titleId = `title-${finding.id}`;
-    const action = (name: string, label: string, primary = false) =>
-      this.el(
-        'button',
-        {
-          class: primary ? 'btn btn-primary' : 'btn',
-          type: 'button',
-          'data-action': name,
-          'data-id': finding.id,
-          'data-key': `${finding.id}:${name}`,
-          // The heading says which finding this button belongs to.
-          'aria-describedby': titleId,
-        },
-        label,
-      );
-
-    const item = this.el('li', { class: 'item', 'data-finding': finding.id });
-    item.append(
-      this.el(
-        'h3',
-        { class: 'item-title', id: titleId, tabindex: '-1', 'data-key': `${finding.id}:title` },
-        this.el('span', { class: 'num' }, String(finding.number)),
-        this.el('span', {}, finding.title),
-      ),
-      this.el(
-        'p',
-        { class: `severity sev-${finding.severity}` },
-        this.el('span', { 'aria-hidden': 'true' }, SEVERITY_ICON[finding.severity]),
-        S.severity[finding.severity],
-      ),
-      this.el('p', { class: 'explain' }, finding.plainExplanation),
-    );
-    if (finding.excerpt) {
-      item.append(
-        this.el('p', { class: 'excerpt' }, this.el('span', { class: 'vh' }, `${S.onThePage} `), `“${finding.excerpt}”`),
-      );
-    }
-    if (finding.status === 'fixed') {
-      item.append(this.el('p', { class: 'state' }, this.el('span', { 'aria-hidden': 'true' }, '✓'), S.fixed));
-    } else if (!finding.fix) {
-      item.append(this.el('p', { class: 'note' }, S.noFix));
-    }
-
-    const actions = this.el('div', { class: 'actions' });
-    if (finding.status === 'fixed') {
-      actions.append(action('undo', S.undo));
-    } else if (finding.fix) {
-      actions.append(action('fix', finding.fix.label, true));
-    }
-    if (finding.detectorId !== 'lookalike') actions.append(action('show', S.showOnPage));
-    if (finding.status === 'open') actions.append(action('dismiss', S.hide));
-    item.append(actions);
-    return item;
   }
 
   /** After a re-render, puts focus back on the same control, or the nearest thing to it. */

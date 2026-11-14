@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The product name is added by main.ts from src/brand.ts. -->
+    <title>Findings on this page</title>
+  </head>
+  <body class="root popup">
+    <header class="page-head">
+      <img src="/icon.svg" alt="" width="28" height="28" />
+      <h1 class="page-title" id="title">Findings</h1>
+    </header>
+
+    <main class="page-main">
+      <section aria-labelledby="page-heading">
+        <h2 class="section-title" id="page-heading">This page</h2>
+        <p class="status" id="status" role="status">Checking this page…</p>
+        <p class="hint" id="hint" hidden></p>
+        <ol class="list" id="list" role="list"></ol>
+        <div class="bulk">
+          <button class="btn btn-primary" type="button" id="fix-all" hidden></button>
+          <button class="btn" type="button" id="show-hidden" hidden></button>
+        </div>
+      </section>
+
+      <div class="check" id="pause-row" hidden>
+        <input type="checkbox" id="pause" />
+        <label for="pause" id="pause-label">Pause on this site</label>
+      </div>
+
+      <details class="group">
+        <summary id="detectors-summary">What to look for</summary>
+        <div id="detectors" role="group" aria-labelledby="detectors-summary"></div>
+      </details>
+    </main>
+
+    <footer class="page-foot">
+      <span class="grow" id="on-device">Everything runs on your device. Nothing is sent anywhere.</span>
+      <button class="btn" type="button" id="open-settings">Settings</button>
+    </footer>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

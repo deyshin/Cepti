@@ -64,6 +64,9 @@ export default defineContentScript({
         case 'fix-all':
           controller.fixAll();
           break;
+        case 'restore-dismissed':
+          controller.restoreDismissed();
+          break;
         case 'show':
           controller.show(message.id);
           break;

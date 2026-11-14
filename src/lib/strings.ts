@@ -49,4 +49,54 @@ export const STRINGS = {
   bannerLeave: 'Leave this page',
   bannerStay: 'Stay on this page',
   bannerNote: (product: string) => `${product} checked the address on your device. Nothing was sent anywhere.`,
+
+  // Toolbar popup.
+  popupDocumentTitle: (product: string) => `${product}: findings on this page`,
+  popupPageHeading: 'This page',
+  popupChecking: 'Checking this page…',
+  popupNone: 'Nothing is flagged on this page.',
+  popupAllHandled: 'Nothing left to fix on this page.',
+  popupCount: (open: number) => (open === 1 ? '1 finding on this page.' : `${open} findings on this page.`),
+  popupUnavailable: 'This page cannot be checked.',
+  popupUnavailableHint:
+    'Add-ons are not allowed on browser pages or in the extension store. If you just installed this one, reload the page.',
+  popupPaused: (host: string) => `Paused on ${host}. Nothing is checked or changed here.`,
+  pauseThisSite: 'Pause on this site',
+  pauseSite: (host: string) => `Pause on ${host}`,
+  detectorsHeading: 'What to look for',
+  onDevice: 'Everything runs on your device. Nothing is sent anywhere.',
+
+  // Options page.
+  optionsDocumentTitle: (product: string) => `${product} settings`,
+  optionsDetectorsHelp: 'Switch off anything you do not want checked. Changes apply right away.',
+  optionsDisplayHeading: 'On the page',
+  optionsBadges: 'Show numbered badges next to findings',
+  optionsBadgesHelp: 'The list of findings is always available from the button in the corner and from the toolbar.',
+  optionsPausedHeading: 'Paused sites',
+  optionsPausedHelp: 'Nothing is checked or changed on these sites. Pause a site from the toolbar button while you are on it.',
+  optionsPausedEmpty: 'No sites are paused.',
+  optionsTrustedHeading: 'Sites you chose to stay on',
+  optionsTrustedHelp: 'You were warned that these addresses look like a well-known site, and chose to stay. Remove one to be warned again.',
+  optionsTrustedEmpty: 'None.',
+  optionsRemove: 'Remove',
+  optionsRemoveLabel: (host: string) => `Remove ${host}`,
+  optionsRemoved: (host: string) => `Removed ${host}.`,
+  optionsSaved: 'Saved.',
+  optionsPrivacyHeading: 'Privacy',
+  optionsPrivacy: (product: string) => [
+    `${product} works fully on your device. It makes no network requests, and has no analytics, no telemetry and no account.`,
+    'It never reads what you type, and it never touches password fields.',
+    'It stores three things, in this browser only: your settings; the sites you paused or chose to stay on; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
+  ],
+  optionsTimerCount: (count: number) =>
+    count === 0
+      ? 'No timers are remembered right now.'
+      : count === 1
+        ? '1 timer is remembered right now.'
+        : `${count} timers are remembered right now.`,
+  optionsForgetTimers: 'Forget remembered timers',
+  optionsForgot: (count: number) => (count === 1 ? 'Forgot 1 timer.' : `Forgot ${count} timers.`),
+  optionsAboutHeading: 'About',
+  optionsVersion: (product: string, version: string) => `${product} ${version}`,
+  optionsBuiltBy: 'Built by a11ypract.org, an accessibility practice.',
 } as const;
