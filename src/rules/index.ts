@@ -12,6 +12,7 @@ import { DETECTOR_IDS, type DetectorId, type Severity } from '@/types';
 import { RuleReader } from './schema';
 
 import confirmshamingJson from './confirmshaming.json';
+import consentJson from './consent.json';
 import countdownJson from './countdown.json';
 import engineJson from './engine.json';
 import precheckedJson from './prechecked.json';
@@ -124,6 +125,27 @@ export interface RenewalTermsRules extends DetectorMeta {
   maxAncestorDepth: number;
 }
 
+export interface ConsentRules extends DetectorMeta {
+  fix: { label: string };
+  /** Generic dialogs. These are only judged if their text is about consent. */
+  dialogSelector: string;
+  /** Containers of well-known consent tools and common cookie-banner names. */
+  knownBannerSelectors: string[];
+  /** Wording that makes a dialog a consent dialog. */
+  consentContext: RegExp[];
+  maxDialogTextLength: number;
+  choiceSelector: string;
+  maxChoiceLength: number;
+  /** Tested against the whole caption of each control in the dialog. */
+  acceptPatterns: RegExp[];
+  rejectPatterns: RegExp[];
+  /** "No" smaller than this share of "yes" (by area) is flagged. */
+  minAreaRatio: number;
+  /** "No" is faint when its contrast is below `minRejectContrast` and below this share of "yes". */
+  contrastRatioFactor: number;
+  minRejectContrast: number;
+}
+
 /** Per-site adjustments, for sites where the generic heuristics need help. */
 export interface SiteOverride {
   /** Detectors to switch off on this site. */
@@ -147,6 +169,7 @@ export interface Rules {
   countdown: CountdownRules;
   scarcity: ScarcityRules;
   renewalTerms: RenewalTermsRules;
+  consent: ConsentRules;
 }
 
 /** The raw, unvalidated shape: one parsed JSON file per key. */
@@ -160,6 +183,7 @@ const BUNDLED: RawRules = {
   countdown: countdownJson,
   scarcity: scarcityJson,
   renewalTerms: renewalTermsJson,
+  consent: consentJson,
 };
 
 /** A copy of the bundled raw rule files. Tests use it to build broken variants. */
@@ -185,6 +209,7 @@ export function compileRules(raw: RawRules): Rules {
     countdown: compileCountdown(raw.countdown),
     scarcity: compileScarcity(raw.scarcity),
     renewalTerms: compileRenewalTerms(raw.renewalTerms),
+    consent: compileConsent(raw.consent),
   };
 }
 
@@ -196,6 +221,7 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
     countdown: rules.countdown,
     scarcity: rules.scarcity,
     'renewal-terms': rules.renewalTerms,
+    consent: rules.consent,
   };
   return DETECTOR_IDS.flatMap((id) => (byId[id] ? [byId[id]] : []));
 }
@@ -387,6 +413,25 @@ function compileRenewalTerms(raw: unknown): RenewalTermsRules {
     },
     maxTextLength: r.num('maxTextLength', { min: 20, max: 5000 }),
     maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
+  };
+}
+
+function compileConsent(raw: unknown): ConsentRules {
+  const r = new RuleReader('consent.json', raw);
+  return {
+    ...readMeta(r, 'consent'),
+    fix: { label: r.obj('fix').str('label') },
+    dialogSelector: r.selector('dialogSelector'),
+    knownBannerSelectors: r.selectorList('knownBannerSelectors'),
+    consentContext: r.regexList('consentContext'),
+    maxDialogTextLength: r.num('maxDialogTextLength', { min: 100, max: 100_000 }),
+    choiceSelector: r.selector('choiceSelector'),
+    maxChoiceLength: r.num('maxChoiceLength', { min: 5, max: 300 }),
+    acceptPatterns: r.regexList('acceptPatterns'),
+    rejectPatterns: r.regexList('rejectPatterns'),
+    minAreaRatio: r.num('minAreaRatio', { min: 0.05, max: 1 }),
+    contrastRatioFactor: r.num('contrastRatioFactor', { min: 0.05, max: 1 }),
+    minRejectContrast: r.num('minRejectContrast', { min: 1, max: 21 }),
   };
 }
 

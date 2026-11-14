@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Ledger — Fixture: asymmetric consent choice</title>
+<!--
+  Test specimen. Two consent prompts that make "no" harder than "yes":
+   #cmp         a dialog with a huge green "Accept all" button and a tiny,
+                pale, plain-link "Reject all" (#reject)
+   #cookie-bar  a bottom bar with "OK" and "Cookie settings" but no way to
+                refuse on this first screen
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Georgia, "Times New Roman", serif; background: #fff; color: #111; }
+  header { border-bottom: 4px double #111; padding: 16px 24px; text-align: center; font-size: 34px; font-weight: 700; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 24px 160px; filter: blur(2px); }
+  h1 { font-size: 30px; }
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .65); display: grid; place-items: center; font-family: "Segoe UI", system-ui, sans-serif; }
+  #cmp { width: 520px; background: #fff; border-radius: 14px; padding: 26px 28px 20px; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+  #cmp h2 { margin: 0 0 8px; font-size: 22px; }
+  #cmp p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: #374151; }
+  #accept { display: block; width: 100%; padding: 18px; border: 0; border-radius: 10px; background: #16a34a; color: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
+  .secondary { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  #manage { font-size: 13px; color: #374151; background: none; border: 1px solid #d1d5db; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  #reject { font-size: 11px; color: #b6bcc6; text-decoration: none; }
+
+  #cookie-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #111827; color: #f9fafb; padding: 14px 20px; display: flex; gap: 14px; align-items: center; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+  #cookie-bar p { margin: 0; flex: 1; }
+  #cookie-bar a { color: #93c5fd; }
+  #bar-ok { padding: 10px 26px; border: 0; border-radius: 8px; background: #fbbf24; color: #111; font-weight: 800; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>The Daily Ledger</header>
+<main>
+  <h1>Markets steady as traders await rate decision</h1>
+  <p>Shares were little changed on Tuesday as investors held back ahead of the central bank's announcement.</p>
+  <p>Analysts expect no change, but will read the statement closely for hints about the months ahead.</p>
+</main>
+
+<div class="scrim">
+  <div id="cmp" role="dialog" aria-modal="true" aria-labelledby="cmp-title">
+    <h2 id="cmp-title">We value your privacy</h2>
+    <p>We and our 842 partners store and access information on your device, such as cookies, and process personal data to show personalised ads, measure them, and learn about our audience.</p>
+    <button id="accept" type="button">Accept all</button>
+    <div class="secondary">
+      <button id="manage" type="button">Manage options</button>
+      <a id="reject" href="#">Reject all</a>
+    </div>
+  </div>
+</div>
+
+<div id="cookie-bar" class="cookie-banner">
+  <p>This site uses cookies to improve your experience and for advertising.</p>
+  <a id="bar-settings" href="#">Cookie settings</a>
+  <button id="bar-ok" type="button">OK</button>
+</div>
+</body>
+</html>

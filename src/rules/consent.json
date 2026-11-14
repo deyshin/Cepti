@@ -1,0 +1,71 @@
+{
+  "id": "consent",
+  "title": "Lopsided consent choice",
+  "summary": "Consent pop-ups where saying no is harder to see or find than saying yes.",
+  "severity": "medium",
+  "explanations": {
+    "default": "Saying no is harder to spot here than saying yes. Both choices should look the same.",
+    "link": "Here \"yes\" is a big button, but \"no\" is only a plain link. Both choices should look the same.",
+    "small": "The \"no\" button is much smaller than the \"yes\" button. Both choices should look the same.",
+    "faint": "The \"no\" choice is much fainter than the \"yes\" choice. Both choices should look the same.",
+    "missing": "This pop-up has a \"yes\" button but no clear way to say no. You should be able to refuse right here."
+  },
+  "fix": {
+    "label": "Make both choices look the same"
+  },
+  "dialogSelector": "dialog[open], [role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"]",
+  "knownBannerSelectors": [
+    "#onetrust-banner-sdk",
+    "#CybotCookiebotDialog",
+    "#didomi-notice",
+    ".didomi-popup-container",
+    ".qc-cmp2-summary-section",
+    ".cky-consent-container",
+    ".cmplz-cookiebanner",
+    ".osano-cm-dialog",
+    "#iubenda-cs-banner",
+    "#truste-consent-track",
+    ".klaro .cookie-notice",
+    "#cookie-banner",
+    "#cookie-consent",
+    "#cookie-notice",
+    ".cookie-banner",
+    ".cookie-consent",
+    ".cookie-notice",
+    ".consent-banner"
+  ],
+  "consentContext": [
+    "\\bcookies?\\b",
+    "\\bconsent\\b",
+    "\\btrack(ing|ers?)\\b",
+    "\\bpersonal data\\b",
+    "\\bpersonali[sz]ed ads?\\b",
+    "\\blegitimate interest\\b",
+    "\\bgdpr\\b",
+    "\\bwe value your privacy\\b",
+    "\\byour privacy choices\\b"
+  ],
+  "maxDialogTextLength": 6000,
+  "choiceSelector": "button, a, [role=\"button\"], input[type=\"button\"], input[type=\"submit\"]",
+  "maxChoiceLength": 60,
+  "acceptPatterns": [
+    "^(yes,? )?(i )?(accept|agree|allow|consent)( to)?( all| everything)?( the)?( cookies| tracking)?$",
+    "^(accept|agree|allow)( all)? (&|and) (continue|close|proceed)$",
+    "^(ok|okay|got it|i understand|understood|fine by me|sounds good|that'?s (ok|okay|fine))$",
+    "^(yes|sure),? (i'?m in|i agree|i accept|count me in)$",
+    "^(enable|turn on) all$",
+    "^continue$"
+  ],
+  "rejectPatterns": [
+    "^(no,? )?(i )?(reject|decline|deny|refuse|disagree|disallow)( all| everything)?( the)?( cookies| tracking| non-essential( cookies)?| optional( cookies)?)?$",
+    "^(only |use |accept )?(strictly )?(necessary|essential|required)( cookies)?( only)?$",
+    "^no,? thanks?( you)?$",
+    "^(i )?do not (accept|agree|consent)$",
+    "^continue without (accepting|agreeing|consent)$",
+    "^opt out$",
+    "^not now$"
+  ],
+  "minAreaRatio": 0.5,
+  "contrastRatioFactor": 0.6,
+  "minRejectContrast": 4.5
+}

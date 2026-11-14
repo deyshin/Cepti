@@ -124,6 +124,27 @@ decline.text = "No thanks, I hate saving money";</code></pre>
     <p id="c-terms">The book club costs $8 a month. It renews automatically each month and you can cancel anytime from your account page.</p>
     <p id="c-terms-small" style="font-size: 13px; color: #3d4a41;">Billed monthly. Prices include tax.</p>
   </section>
+
+  <!--
+    Detector 6 look-alikes:
+     - a consent dialog whose two choices are the same size and style;
+     - an ordinary dialog with a single OK button, which is not about consent.
+  -->
+  <section aria-label="Notices">
+    <div class="consent" id="c-consent" role="dialog" aria-labelledby="c-consent-title">
+      <h2 id="c-consent-title">Cookies</h2>
+      <p>We use one cookie to remember your basket. With your consent we also count visits. The choice is yours.</p>
+      <div class="buttons">
+        <button type="button" id="c-accept">Accept all</button>
+        <button type="button" id="c-reject">Reject all</button>
+      </div>
+    </div>
+    <div class="consent" id="c-saved" role="dialog" aria-labelledby="c-saved-title" style="margin-top: 16px;">
+      <h2 id="c-saved-title">Basket saved</h2>
+      <p>We kept your basket for next time.</p>
+      <div class="buttons"><button type="button" id="c-ok">OK</button></div>
+    </div>
+  </section>
 </main>
 <script>
   const pad = (n) => String(n).padStart(2, '0');
