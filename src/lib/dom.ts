@@ -60,6 +60,20 @@ export function isRendered(el: Element): boolean {
   );
 }
 
+/**
+ * An element's text the way a person reads it.
+ *
+ * `textContent` glues neighboring blocks together ("Newsletter" + "Weekly"
+ * becomes "NewsletterWeekly"), which hides whole words from the rules.
+ * `innerText` keeps the line breaks between blocks, and leaves out text that
+ * is not displayed. It needs layout, so use this on a few chosen elements,
+ * not on every node of a page.
+ */
+export function readableText(el: Element): string {
+  const inner = (el as HTMLElement).innerText;
+  return normalizeText(typeof inner === 'string' && inner.trim() !== '' ? inner : (el.textContent ?? ''));
+}
+
 const BUTTON_INPUT_TYPES = new Set(['button', 'submit', 'reset']);
 
 /**
@@ -74,7 +88,7 @@ export function buttonLabel(el: Element): string {
     if (!BUTTON_INPUT_TYPES.has(type)) return '';
     return normalizeText(el.getAttribute('value') ?? el.getAttribute('aria-label') ?? '');
   }
-  const text = normalizeText(el.textContent ?? '');
+  const text = readableText(el);
   if (text) return text;
   return normalizeText(el.getAttribute('aria-label') ?? el.getAttribute('title') ?? '');
 }
@@ -118,7 +132,7 @@ export function labelTextFor(control: Element, maxLength: number): string {
   const parts: string[] = [];
   const ariaLabel = control.getAttribute('aria-label');
   if (ariaLabel) parts.push(ariaLabel);
-  for (const label of labelsFor(control)) parts.push(label.textContent ?? '');
+  for (const label of labelsFor(control)) parts.push(readableText(label));
 
   const direct = normalizeText(parts.join(' '));
   if (direct) return direct;
@@ -126,7 +140,9 @@ export function labelTextFor(control: Element, maxLength: number): string {
   // Custom toggles often have no real label, just a caption in the same row.
   let node = control.parentElement;
   for (let depth = 0; node && depth < 2; depth++, node = node.parentElement) {
-    const candidate = normalizeText(node.textContent ?? '');
+    // A cheap length check first; the row may be a whole page section.
+    if ((node.textContent ?? '').length > maxLength * 2) break;
+    const candidate = readableText(node);
     if (candidate.length > maxLength) break;
     if (candidate.length >= 3) return candidate;
   }

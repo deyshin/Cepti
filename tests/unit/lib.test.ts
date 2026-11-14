@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { composite, contrastRatio, effectiveBackground, parseColor, textContrast } from '@/lib/color';
-import { buttonLabel, collectTextNodes, labelTextFor } from '@/lib/dom';
+import { buttonLabel, collectTextNodes, labelTextFor, readableText } from '@/lib/dom';
 import { resolveSelector, selectorFor } from '@/lib/selector';
 import { defaultSettings, isPaused, normalizeSettings, withHost } from '@/lib/settings';
 import { excerpt, fillTemplate, normalizeText, shortHash } from '@/lib/text';
@@ -99,6 +99,36 @@ describe('dom helpers', () => {
     expect(buttonLabel(b!)).toBe('Buy now');
     expect(buttonLabel(box.querySelector('input')!)).toBe('Send it');
     expect(buttonLabel(icon!)).toBe('Close');
+  });
+
+  it('reads neighboring blocks as separate words, and skips text that is not displayed', () => {
+    const box = sandbox((c) => {
+      const label = document.createElement('label');
+      label.id = 'stacked';
+      const name = document.createElement('span');
+      name.style.display = 'block';
+      name.textContent = 'Newsletter';
+      const hint = document.createElement('small');
+      hint.style.display = 'block';
+      hint.textContent = 'Weekly deals';
+      const gone = document.createElement('span');
+      gone.style.display = 'none';
+      gone.textContent = 'insurance';
+      label.append(name, hint, gone);
+
+      const button = document.createElement('button');
+      button.id = 'two-line';
+      const first = document.createElement('div');
+      first.textContent = 'No thanks,';
+      const second = document.createElement('div');
+      second.textContent = 'I hate saving money';
+      button.append(first, second);
+      c.append(label, button);
+    });
+    const label = box.querySelector('#stacked')!;
+    expect(label.textContent).toBe('NewsletterWeekly dealsinsurance');
+    expect(readableText(label)).toBe('Newsletter Weekly deals');
+    expect(buttonLabel(box.querySelector('#two-line')!)).toBe('No thanks, I hate saving money');
   });
 
   it('never returns what was typed into a field', () => {

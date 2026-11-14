@@ -25,6 +25,9 @@ export function createConfirmshamingDetector(
     detect(root) {
       const matched: Element[] = [];
       for (const el of Array.from(root.querySelectorAll(rules.clickableSelector))) {
+        // Pages have hundreds of links. Drop the long ones cheaply, before
+        // reading the caption the way a person would (which needs layout).
+        if ((el.textContent ?? '').length > rules.maxLabelLength * 2) continue;
         if (isSkipped(env, el) || isEditableContext(el) || containsTypingField(el)) continue;
         const label = buttonLabel(el);
         if (!label || label.length > rules.maxLabelLength) continue;
