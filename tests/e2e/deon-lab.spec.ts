@@ -43,7 +43,8 @@ const DIST = [process.env.DEON_DIST, join(ROOT, '..', 'deon', 'dist')].find((dir
 const manifest: Manifest = readManifest(DIST) ?? { specimens: [], controls: [] };
 
 /** Specimens whose trick only shows over time. Each gets its own test below. */
-const NEEDS_TIME = new Set(['countdown-reset', 'countdown-loop']);
+// Specimens that one look cannot prove: they need a second visit, a wait, or a click.
+const NEEDS_TIME = new Set(['countdown-reset', 'countdown-loop', 'popup-return']);
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -172,6 +173,19 @@ test.describe('Deon Bench', () => {
     await page.waitForTimeout(5000);
     expect(await reported(background)).toEqual([]);
     await expect.poll(() => reported(background), { timeout: 45_000 }).toEqual(targetsOf('countdown-loop'));
+  });
+
+  test('specimen popup-return: proven only after the box is closed and comes back', async ({ page, background }) => {
+    test.setTimeout(60_000);
+    const specimen = manifest.specimens.find((s) => s.id === 'popup-return');
+    test.skip(!specimen, 'not in this manifest');
+    await page.goto(origin + specimen!.url);
+    await page.waitForTimeout(3000);
+    // A box that has not been closed yet has done nothing wrong.
+    expect(await reported(background)).toEqual([]);
+
+    await page.getByRole('button', { name: 'No thanks' }).click();
+    await expect.poll(() => reported(background), { timeout: 30_000 }).toEqual(targetsOf('popup-return'));
   });
 
   test('specimen scarcity: raises the two claims whose numbers jump around', async ({ page, background }) => {

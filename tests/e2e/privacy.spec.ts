@@ -83,7 +83,7 @@ test.describe('privacy: what the extension does while browsing', () => {
     background,
     requests,
   }) => {
-    for (const fixture of ['confirmshaming', 'prechecked', 'countdown', 'scarcity', 'renewal-terms', 'consent', 'choice', 'clean']) {
+    for (const fixture of ['confirmshaming', 'prechecked', 'countdown', 'scarcity', 'renewal-terms', 'consent', 'choice', 'ad-label', 'reopen', 'autoplay', 'clean']) {
       await page.goto(server.url(`${fixture}.html`));
       await page.waitForTimeout(1300);
     }

@@ -1,0 +1,17 @@
+{
+  "id": "autoplay",
+  "title": "Next one starts by itself",
+  "summary": "Clocks that count down and then play the next video without asking.",
+  "severity": "low",
+  "explanations": {
+    "default": "When this clock runs out, the next video starts by itself. Stop it here if you are done watching."
+  },
+  "prefilter": "next|autoplay|auto-play|up next|starts? in|playing in",
+  "clockPatterns": [
+    "\\b(next|up next|autoplay|auto-play)\\b.{0,40}?\\b(in|starts in|begins in|plays in|playing in)\\s*:?\\s*(?<n>\\d{1,2})\\s*(s|sec|secs|seconds?)?\\b(?!\\s*(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|:))",
+    "\\b(starts?|starting|playing|plays|begins?) in\\s*(?<n>\\d{1,2})\\s*(s|sec|secs|seconds?)?\\b.{0,40}?\\b(next|episode|video|autoplay)\\b"
+  ],
+  "maxSeconds": 60,
+  "maxTextLength": 160,
+  "maxAncestorDepth": 2
+}

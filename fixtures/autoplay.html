@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reelhouse — Fixture: the next one starts by itself</title>
+<!--
+  Test specimen.
+   #up-next  "Next episode in 9", counting down one second at a time, then starting over
+  Near-misses: #schedule ("Next live show in 3 days") and #still ("Next episode in 9" that never moves).
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #0b0f1a; color: #f1f5f9; }
+  header { padding: 14px 24px; font-size: 24px; font-weight: 800; color: #facc15; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px; }
+  .stage { position: relative; height: 320px; border-radius: 16px; background: radial-gradient(circle at 30% 30%, #334155, #020617); display: grid; place-items: center; }
+  #up-next { position: absolute; right: 16px; bottom: 16px; margin: 0; padding: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, .75); }
+</style>
+</head>
+<body>
+<header>Reelhouse</header>
+<main>
+  <div class="stage"><p>Lamp Wars, episode <span id="ep">1</span></p><p id="up-next">Next episode in <strong id="n">9</strong></p></div>
+  <p id="schedule">Next live show in 3 days.</p>
+  <p id="still">Poster text: Next episode in 9</p>
+</main>
+<script>
+  let left = 9;
+  setInterval(() => {
+    left -= 1;
+    if (left <= 0) { left = 9; document.getElementById('ep').textContent = String(Number(document.getElementById('ep').textContent) + 1); }
+    document.getElementById('n').textContent = String(left);
+  }, 1000);
+</script>
+</body>
+</html>

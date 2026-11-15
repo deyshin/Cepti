@@ -50,7 +50,10 @@ export function createRenewalTermsDetector(rules: RenewalTermsRules, env: Detect
 }
 
 /** Why the text is hard to read: too small, too faint, both (`default`), or null if it is fine. */
-export function readability(el: Element, rules: RenewalTermsRules): 'small' | 'faint' | 'default' | null {
+export function readability(
+  el: Element,
+  rules: Pick<RenewalTermsRules, 'minFontSizePx' | 'minContrast' | 'largeText'>,
+): 'small' | 'faint' | 'default' | null {
   const style = styleOf(el);
   const size = Number.parseFloat(style.fontSize);
   const small = Number.isFinite(size) && size < rules.minFontSizePx;

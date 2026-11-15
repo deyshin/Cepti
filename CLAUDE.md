@@ -87,7 +87,7 @@ Finding = { id, detectorId, severity, elementSelector, plainExplanation, fix?: F
 - Explanation text: 6th–8th grade reading level, at most 2 sentences. A test checks both.
 
 Phase 1 detectors: `prechecked`, `confirmshaming`, `countdown`, `scarcity`,
-`renewal-terms`, `consent`, `choice`, `lookalike`.
+`renewal-terms`, `consent`, `choice`, `ad-label`, `reopen`, `autoplay`, `lookalike`.
 
 ## Overlay UI rules
 

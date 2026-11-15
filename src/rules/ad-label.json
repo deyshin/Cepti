@@ -1,0 +1,34 @@
+{
+  "id": "ad-label",
+  "title": "Hard-to-see advert label",
+  "summary": "Adverts made to look like posts or articles, with a tiny or faint label.",
+  "severity": "medium",
+  "explanations": {
+    "default": "This label says the item is an advert. It is small and faint, so the advert looks like a normal post.",
+    "small": "This label says the item is an advert. It is very small, so the advert looks like a normal post.",
+    "faint": "This label says the item is an advert. It is very faint, so the advert looks like a normal post."
+  },
+  "fix": {
+    "label": "Make the label easy to read",
+    "fontSizePx": 16,
+    "color": "#000000",
+    "background": "#ffffff"
+  },
+  "prefilter": "sponsor|promot|advert|paid|partner|\\bads?\\b",
+  "labelPatterns": [
+    "^(sponsored|promoted|ad|ads|advert|advertisement|advertising|advertorial|publicité|anzeige)$",
+    "^(sponsored|promoted|paid|partner|branded) (post|content|link|links|story|result|results|listing|partnership|promotion)$",
+    "^(sponsored|promoted|presented|paid for) by .{1,40}$",
+    "^(paid|in) partnership with .{1,40}$",
+    "^(ad|ads) by .{1,30}$"
+  ],
+  "minFontSizePx": 11,
+  "minContrast": 4.5,
+  "largeText": {
+    "sizePx": 24,
+    "boldSizePx": 18.66,
+    "minContrast": 3
+  },
+  "maxTextLength": 60,
+  "maxAncestorDepth": 1
+}

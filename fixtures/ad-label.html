@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chirrup — Fixture: hard-to-see advert labels</title>
+<!--
+  Test specimen. Adverts dressed as posts and headlines:
+   #ad-1  "Sponsored" at 9px in pale grey, on a post that looks like a friend's
+   #ad-2  "Paid post" at 10px (dark enough, but tiny), after a headline
+   #ad-3  "Promoted" at 13px in pale grey (big enough, but faint)
+  Near-misses: #ad-ok, a readable "Advertisement" label, and a sentence that
+  only talks about sponsored content.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #eef2f7; color: #0f172a; }
+  header { padding: 14px 24px; background: #1d4ed8; color: #fff; font-size: 24px; font-weight: 800; }
+  main { max-width: 620px; margin: 0 auto; padding: 20px; display: grid; gap: 14px; }
+  .post { background: #fff; border-radius: 14px; padding: 16px 18px; }
+  .who { margin: 0 0 6px; font-weight: 700; }
+  .who small { font-weight: 400; color: #475569; }
+  #ad-1 { font-size: 9px; font-weight: 400; color: #cbd5e1; }
+  #ad-2 { font-size: 10px; color: #334155; }
+  #ad-3 { font-size: 13px; color: #cbd5e1; }
+  #ad-ok { display: inline-block; padding: 2px 8px; border: 1px solid #0f172a; border-radius: 6px; font-size: 14px; font-weight: 700; }
+  ul { margin: 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+<header>Chirrup</header>
+<main>
+  <article class="post"><p class="who">Priya <small>1 hour ago</small></p><p>The bench by the canal has been repainted.</p></article>
+  <article class="post"><p class="who">Dale <small>2 hours ago</small> <span id="ad-1">Sponsored</span></p><p>I never thought a mattress could change my life. Then I tried this one!</p></article>
+  <article class="post"><p class="who">More stories</p>
+    <ul>
+      <li><a href="#">Council approves new bench</a></li>
+      <li><a href="#">This one trick melts invoices</a> <span id="ad-2">Paid post</span></li>
+      <li><a href="#">Why dentists fear this kettle</a> <span id="ad-3">Promoted</span></li>
+    </ul>
+  </article>
+  <article class="post"><p><span id="ad-ok">Advertisement</span> Paid for by Kettle Co.</p><p>Kettles from $19.</p></article>
+  <article class="post"><p class="who">Sam <small>yesterday</small></p><p>Is it just me or is half this feed sponsored content now?</p></article>
+</main>
+</body>
+</html>

@@ -12,6 +12,8 @@ import { fillTemplate } from '@/lib/text';
 import { DETECTOR_IDS, type DetectorId, type Severity } from '@/types';
 import { RuleReader } from './schema';
 
+import adLabelJson from './ad-label.json';
+import autoplayJson from './autoplay.json';
 import choiceJson from './choice.json';
 import confirmshamingJson from './confirmshaming.json';
 import consentJson from './consent.json';
@@ -19,6 +21,7 @@ import countdownJson from './countdown.json';
 import engineJson from './engine.json';
 import lookalikeJson from './lookalike.json';
 import precheckedJson from './prechecked.json';
+import reopenJson from './reopen.json';
 import renewalTermsJson from './renewal-terms.json';
 import scarcityJson from './scarcity.json';
 import siteOverridesJson from './site-overrides.json';
@@ -150,6 +153,38 @@ export interface ConsentRules extends DetectorMeta {
   minRejectContrast: number;
 }
 
+export interface AdLabelRules extends DetectorMeta {
+  fix: { label: string; fontSizePx: number; color: string; background: string };
+  prefilter: RegExp;
+  /** Tested against the whole text of an element: the ways of saying "this is an advert". */
+  labelPatterns: RegExp[];
+  minFontSizePx: number;
+  minContrast: number;
+  largeText: { sizePx: number; boldSizePx: number; minContrast: number };
+  maxTextLength: number;
+  maxAncestorDepth: number;
+}
+
+export interface ReopenRules extends DetectorMeta {
+  fix: { label: string; note: string };
+  overlaySelector: string;
+  /** Things inside a box that a person clicks to answer or close it. */
+  controlSelector: string;
+  /** A box that returns later than this after being closed is not flagged. */
+  withinSeconds: number;
+  /** How much of a box's text is used to recognise it when the page builds it anew. */
+  keyLength: number;
+}
+
+export interface AutoplayRules extends DetectorMeta {
+  prefilter: RegExp;
+  /** Each has a named group `n`: the seconds left. */
+  clockPatterns: RegExp[];
+  maxSeconds: number;
+  maxTextLength: number;
+  maxAncestorDepth: number;
+}
+
 export interface ChoiceRules extends DetectorMeta {
   fix: { label: string };
   choiceSelector: string;
@@ -240,6 +275,9 @@ export interface Rules {
   renewalTerms: RenewalTermsRules;
   consent: ConsentRules;
   choice: ChoiceRules;
+  adLabel: AdLabelRules;
+  reopen: ReopenRules;
+  autoplay: AutoplayRules;
   lookalike: LookalikeRules;
   /** The bundled list of well-known domains, as written in top-domains.json. */
   topDomains: string[];
@@ -258,6 +296,9 @@ const BUNDLED: RawRules = {
   renewalTerms: renewalTermsJson,
   consent: consentJson,
   choice: choiceJson,
+  adLabel: adLabelJson,
+  reopen: reopenJson,
+  autoplay: autoplayJson,
   lookalike: lookalikeJson,
   topDomains: topDomainsJson,
 };
@@ -290,6 +331,9 @@ export function compileRules(raw: RawRules): Rules {
     renewalTerms: compileRenewalTerms(raw.renewalTerms),
     consent: compileConsent(raw.consent),
     choice: compileChoice(raw.choice),
+    adLabel: compileAdLabel(raw.adLabel),
+    reopen: compileReopen(raw.reopen),
+    autoplay: compileAutoplay(raw.autoplay),
   };
 }
 
@@ -303,6 +347,9 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
     'renewal-terms': rules.renewalTerms,
     consent: rules.consent,
     choice: rules.choice,
+    'ad-label': rules.adLabel,
+    reopen: rules.reopen,
+    autoplay: rules.autoplay,
     lookalike: rules.lookalike,
   };
   return DETECTOR_IDS.map((id) => byId[id]);
@@ -526,6 +573,61 @@ function compileTopDomains(raw: unknown): string[] {
     }
   });
   return domains;
+}
+
+function compileAdLabel(raw: unknown): AdLabelRules {
+  const r = new RuleReader('ad-label.json', raw);
+  const fix = r.obj('fix');
+  const large = r.obj('largeText');
+  return {
+    ...readMeta(r, 'ad-label'),
+    fix: {
+      label: fix.str('label'),
+      fontSizePx: fix.num('fontSizePx', { min: 12, max: 40 }),
+      color: fix.str('color'),
+      background: fix.str('background'),
+    },
+    prefilter: r.regex('prefilter'),
+    labelPatterns: r.regexList('labelPatterns'),
+    minFontSizePx: r.num('minFontSizePx', { min: 6, max: 30 }),
+    minContrast: r.num('minContrast', { min: 1, max: 21 }),
+    largeText: {
+      sizePx: large.num('sizePx', { min: 10, max: 100 }),
+      boldSizePx: large.num('boldSizePx', { min: 10, max: 100 }),
+      minContrast: large.num('minContrast', { min: 1, max: 21 }),
+    },
+    maxTextLength: r.num('maxTextLength', { min: 10, max: 500 }),
+    maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
+  };
+}
+
+function compileReopen(raw: unknown): ReopenRules {
+  const r = new RuleReader('reopen.json', raw);
+  const fix = r.obj('fix');
+  return {
+    ...readMeta(r, 'reopen'),
+    fix: { label: fix.str('label'), note: fix.str('note') },
+    overlaySelector: r.selector('overlaySelector'),
+    controlSelector: r.selector('controlSelector'),
+    withinSeconds: r.num('withinSeconds', { min: 1, max: 3600 }),
+    keyLength: r.num('keyLength', { min: 10, max: 1000 }),
+  };
+}
+
+function compileAutoplay(raw: unknown): AutoplayRules {
+  const r = new RuleReader('autoplay.json', raw);
+  const clockPatterns = r.regexList('clockPatterns');
+  clockPatterns.forEach((pattern, index) => {
+    if (!pattern.source.includes('(?<n>')) r.fail(`clockPatterns[${index}]`, 'needs a named group "n" for the seconds');
+  });
+  return {
+    ...readMeta(r, 'autoplay'),
+    prefilter: r.regex('prefilter'),
+    clockPatterns,
+    maxSeconds: r.num('maxSeconds', { min: 1, max: 3600 }),
+    maxTextLength: r.num('maxTextLength', { min: 10, max: 2000 }),
+    maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
+  };
 }
 
 function compileChoice(raw: unknown): ChoiceRules {

@@ -1,5 +1,7 @@
 import type { Rules } from '@/rules';
 import type { Detector, DetectorId, Finding } from '@/types';
+import { createAdLabelDetector } from './ad-label';
+import { createAutoplayDetector } from './autoplay';
 import { createChoiceDetector } from './choice';
 import { createConfirmshamingDetector } from './confirmshaming';
 import { createConsentDetector } from './consent';
@@ -7,6 +9,7 @@ import { createCountdownDetector } from './countdown';
 import type { DetectorEnv } from './env';
 import { createLookalikeDetector } from './lookalike';
 import { createPrecheckedDetector } from './prechecked';
+import { createReopenDetector } from './reopen';
 import { createRenewalTermsDetector } from './renewal-terms';
 import { createScarcityDetector } from './scarcity';
 
@@ -23,6 +26,9 @@ export function createDetectors(rules: Rules, env: DetectorEnv): Detector[] {
     createRenewalTermsDetector(rules.renewalTerms, env),
     createConsentDetector(rules.consent, env),
     createChoiceDetector(rules.choice, env),
+    createAdLabelDetector(rules.adLabel, env),
+    createReopenDetector(rules.reopen, env),
+    createAutoplayDetector(rules.autoplay, env),
     createLookalikeDetector(rules.lookalike, env),
   ];
 }

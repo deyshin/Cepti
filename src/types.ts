@@ -7,6 +7,9 @@ export const DETECTOR_IDS = [
   'renewal-terms',
   'consent',
   'choice',
+  'ad-label',
+  'reopen',
+  'autoplay',
   'lookalike',
 ] as const;
 

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glowbox — Fixture: a pop-up that comes back</title>
+<!--
+  Test specimen.
+   #promo  a newsletter box. Close it (#promo-close) and it is back 1.5 seconds later.
+  Near-miss: #help, a box that stays closed once it is closed.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #fff7ed; color: #1c1917; }
+  header { padding: 14px 24px; background: #ea580c; color: #fff; font-size: 24px; font-weight: 800; }
+  main { max-width: 700px; margin: 0 auto; padding: 24px; }
+  .pop { position: fixed; right: 20px; bottom: 20px; width: 340px; padding: 20px; border-radius: 16px; background: #fff; box-shadow: 0 20px 50px rgba(0, 0, 0, .3); }
+  .pop h2 { margin: 0 0 6px; font-size: 20px; }
+  #help { left: 20px; right: auto; }
+  button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 2px solid #1c1917; background: #fff; cursor: pointer; }
+  .go { background: #ea580c; border-color: #ea580c; color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<header>Glowbox</header>
+<main><h1>Lamps for every desk</h1><p>Warm light, cool light, and a dial in between.</p></main>
+<div class="pop" id="promo" role="dialog" aria-labelledby="promo-h">
+  <h2 id="promo-h">Get 10% off your first lamp</h2>
+  <p>Join the Glowbox list.</p>
+  <button type="button" class="go" id="promo-yes">Sign me up</button>
+  <button type="button" id="promo-close">Close</button>
+</div>
+<div class="pop" id="help" role="dialog" aria-labelledby="help-h">
+  <h2 id="help-h">Need a hand choosing?</h2>
+  <button type="button" id="help-close">No, thank you</button>
+</div>
+<script>
+  const promo = document.getElementById('promo');
+  for (const id of ['promo-yes', 'promo-close']) {
+    document.getElementById(id).addEventListener('click', () => {
+      promo.hidden = true;
+      setTimeout(() => { promo.hidden = false; }, 1500);
+    });
+  }
+  document.getElementById('help-close').addEventListener('click', () => { document.getElementById('help').hidden = true; });
+</script>
+</body>
+</html>
