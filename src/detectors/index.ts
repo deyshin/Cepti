@@ -1,5 +1,6 @@
 import type { Rules } from '@/rules';
 import type { Detector, DetectorId, Finding } from '@/types';
+import { createChoiceDetector } from './choice';
 import { createConfirmshamingDetector } from './confirmshaming';
 import { createConsentDetector } from './consent';
 import { createCountdownDetector } from './countdown';
@@ -21,6 +22,7 @@ export function createDetectors(rules: Rules, env: DetectorEnv): Detector[] {
     createScarcityDetector(rules.scarcity, env),
     createRenewalTermsDetector(rules.renewalTerms, env),
     createConsentDetector(rules.consent, env),
+    createChoiceDetector(rules.choice, env),
     createLookalikeDetector(rules.lookalike, env),
   ];
 }

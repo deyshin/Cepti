@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parcelly — Fixture: lopsided choices</title>
+<!--
+  Test specimen. Three choices where the answer the shop does not want is
+  hard to see:
+   #no-thanks    a pale 11px "No thanks" link under a huge button, in a pop-up
+   #refund-card  refund to your own card as pale 11px text under a bright,
+                 badged card for store credit (#refund-credit)
+   #cancel-link  a pale "Cancel subscription" link under "Keep my plan"
+  Near-miss on this page: #later, a readable "Maybe later" link.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #f5f3ff; color: #1e1b4b; }
+  header { padding: 16px 24px; background: #4c1d95; color: #fff; font-size: 24px; font-weight: 800; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px; display: grid; gap: 22px; }
+  .box { background: #fff; border-radius: 16px; padding: 22px 24px; box-shadow: 0 10px 30px rgba(76, 29, 149, .15); }
+  h2 { margin: 0 0 8px; font-size: 22px; }
+  .big { display: block; width: 100%; padding: 18px; border: 0; border-radius: 12px; background: #7c3aed; color: #fff; font: 800 20px/1.2 inherit; text-align: center; text-decoration: none; cursor: pointer; }
+  .whisper { margin: 10px 0 0; text-align: center; font-size: 11px; }
+  .whisper a { color: #c4c0d8; text-decoration: none; }
+  .pick { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border-radius: 12px; }
+  .pick-a { background: #fef3c7; border: 3px solid #d97706; font-size: 19px; }
+  .pick-a strong { font-size: 21px; }
+  .tag { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: #1e1b4b; color: #fff; font-size: 13px; }
+  .pick-b { padding: 4px 16px; }
+  .pick-b label { color: #c4c0d8; font-size: 11px; }
+  fieldset { margin: 0 0 14px; padding: 0; border: 0; }
+  .row { display: flex; gap: 16px; align-items: center; }
+  .solid { padding: 12px 22px; border: 0; border-radius: 10px; background: #1e1b4b; color: #fff; font: 700 16px inherit; cursor: pointer; }
+  #later { color: #1e1b4b; font-size: 16px; }
+</style>
+</head>
+<body>
+<header>Parcelly</header>
+<main>
+  <div class="box" role="dialog" aria-labelledby="h-up">
+    <h2 id="h-up">Add Parcelly Protect to this order?</h2>
+    <p>Cover for loss, damage and second thoughts.</p>
+    <button type="button" class="big" id="yes-protect">Yes, protect my order</button>
+    <p class="whisper"><a href="#" id="no-thanks">No thanks</a></p>
+  </div>
+
+  <form class="box" aria-labelledby="h-ref">
+    <h2 id="h-ref">Choose how to get your refund</h2>
+    <fieldset>
+      <div class="pick pick-a"><input type="radio" name="refund" id="r1"><label for="r1" id="refund-credit"><strong>Parcelly balance</strong><span class="tag">Instant</span><br>$48.00 the moment we scan your return.</label></div>
+      <div class="pick pick-b"><input type="radio" name="refund" id="r2"><label for="r2" id="refund-card">Original payment method (Visa ending 4242). Up to 30 days.</label></div>
+    </fieldset>
+    <button type="button" class="solid">Continue</button>
+  </form>
+
+  <section class="box" aria-labelledby="h-sub">
+    <h2 id="h-sub">Before you go</h2>
+    <p>You will lose free returns and your streak.</p>
+    <a class="big" href="#" id="keep">Keep my plan</a>
+    <p class="whisper"><a href="#" id="cancel-link">Cancel subscription</a></p>
+  </section>
+
+  <section class="box" aria-labelledby="h-app">
+    <h2 id="h-app">Get delivery alerts</h2>
+    <p class="row"><button type="button" class="solid">Turn on alerts</button> <a href="#" id="later">Maybe later</a></p>
+  </section>
+</main>
+</body>
+</html>

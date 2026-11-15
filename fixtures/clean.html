@@ -145,6 +145,24 @@ decline.text = "No thanks, I hate saving money";</code></pre>
       <div class="buttons"><button type="button" id="c-ok">OK</button></div>
     </div>
   </section>
+  <section aria-labelledby="h-plain">
+    <h2 id="h-plain">Ordinary choices</h2>
+    <!-- A filled button next to an outlined one, and next to a readable link: unequal, but easy to read. -->
+    <div role="dialog" aria-label="Save changes" style="padding: 12px; border: 1px solid #c9d1c8; border-radius: 8px;">
+      <p>Save the changes to your address?</p>
+      <p class="choices"><button type="button" id="plain-save" style="background: #1f2a24; color: #fff;">Save changes</button> <button type="button" id="plain-cancel">Cancel</button></p>
+    </div>
+    <p style="margin-top: 14px;"><button type="button" id="plain-yes" style="font: inherit; padding: 10px 18px; border-radius: 8px; border: 2px solid #1f2a24; background: #1f2a24; color: #fff;">Tell me when it is back</button> <a href="#" id="plain-no">No thanks</a></p>
+    <!-- Equal options with muted helper text, and one that is switched off. -->
+    <form>
+      <fieldset style="border: 0; padding: 0; margin: 14px 0 0;">
+        <legend>How would you like your refund?</legend>
+        <p class="row"><input type="radio" name="back" id="back-card"><label for="back-card"><strong>Original payment method</strong><br><span style="color: #4d5a52; font-size: 14px;">Within 5 working days.</span></label></p>
+        <p class="row"><input type="radio" name="back" id="back-credit"><label for="back-credit"><strong>Store credit</strong><br><span style="color: #4d5a52; font-size: 14px;">Straight away. It can only be spent here.</span></label></p>
+        <p class="row"><input type="radio" name="back" id="back-gift" disabled><label for="back-gift" style="color: #8a948b;"><strong>Gift card</strong><br><span style="font-size: 14px;">Not available for this order.</span></label></p>
+      </fieldset>
+    </form>
+  </section>
 </main>
 <script>
   const pad = (n) => String(n).padStart(2, '0');

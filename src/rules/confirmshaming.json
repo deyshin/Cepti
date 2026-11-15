@@ -25,6 +25,8 @@
     "\\bi('?m| am) (rich enough|already (perfect|rich)|not (smart|serious) enough)\\b",
     "\\bi('?ll| will) (pay full[ -]?price|pay more|miss out|pass on (saving|free|the (savings?|discount|deal))|stay (uninformed|broke|ignorant|in the dark)|risk it|take (my|the) (chances|risk))\\b",
     "\\bi (have|make|earn) (enough|plenty of|too much) (money|customers|traffic|sales)\\b",
-    "\\bi (already )?know everything\\b"
+    "\\bi (already )?know everything\\b",
+    "\\bi (like|love|enjoy) being (disorgani[sz]ed|unorgani[sz]ed|unproductive|messy|late|lost|confused|average|slow|stressed|tired|alone|wrong)\\b",
+    "\\bi(('?d| would) rather| prefer) not( to)? (know(ing)?|sav(e|ing)|learn(ing)?|improv(e|ing)|grow(ing)?)\\b"
   ]
 }

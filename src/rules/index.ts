@@ -12,6 +12,7 @@ import { fillTemplate } from '@/lib/text';
 import { DETECTOR_IDS, type DetectorId, type Severity } from '@/types';
 import { RuleReader } from './schema';
 
+import choiceJson from './choice.json';
 import confirmshamingJson from './confirmshaming.json';
 import consentJson from './consent.json';
 import countdownJson from './countdown.json';
@@ -149,6 +150,30 @@ export interface ConsentRules extends DetectorMeta {
   minRejectContrast: number;
 }
 
+export interface ChoiceRules extends DetectorMeta {
+  fix: { label: string };
+  choiceSelector: string;
+  /** Used to find the dialog a choice sits in, to leave consent dialogs to the consent detector. */
+  dialogSelector: string;
+  maxChoiceLength: number;
+  /** How far up from a "no" to look for the "yes" it competes with. */
+  maxAncestorDepth: number;
+  maxGroupTextLength: number;
+  maxGroupControls: number;
+  /** Wording that hands a group over to the consent detector. */
+  skipContext: RegExp[];
+  /** Tested against the whole caption of a control: the ways of saying no. */
+  declinePatterns: RegExp[];
+  /** Pale: contrast below `minContrast` and below `contrastRatioFactor` of the other choice. */
+  minContrast: number;
+  contrastRatioFactor: number;
+  /** Small: text at or below `smallFontPx` and at or below `fontRatio` of the other choice. */
+  smallFontPx: number;
+  fontRatio: number;
+  /** Radio groups with more options than this are not judged. */
+  maxOptions: number;
+}
+
 /**
  * How a hostname imitates a well-known one:
  * `homograph` uses look-alike letters from another alphabet, `confusable`
@@ -214,6 +239,7 @@ export interface Rules {
   scarcity: ScarcityRules;
   renewalTerms: RenewalTermsRules;
   consent: ConsentRules;
+  choice: ChoiceRules;
   lookalike: LookalikeRules;
   /** The bundled list of well-known domains, as written in top-domains.json. */
   topDomains: string[];
@@ -231,6 +257,7 @@ const BUNDLED: RawRules = {
   scarcity: scarcityJson,
   renewalTerms: renewalTermsJson,
   consent: consentJson,
+  choice: choiceJson,
   lookalike: lookalikeJson,
   topDomains: topDomainsJson,
 };
@@ -262,6 +289,7 @@ export function compileRules(raw: RawRules): Rules {
     scarcity: compileScarcity(raw.scarcity),
     renewalTerms: compileRenewalTerms(raw.renewalTerms),
     consent: compileConsent(raw.consent),
+    choice: compileChoice(raw.choice),
   };
 }
 
@@ -274,6 +302,7 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
     scarcity: rules.scarcity,
     'renewal-terms': rules.renewalTerms,
     consent: rules.consent,
+    choice: rules.choice,
     lookalike: rules.lookalike,
   };
   return DETECTOR_IDS.map((id) => byId[id]);
@@ -497,6 +526,27 @@ function compileTopDomains(raw: unknown): string[] {
     }
   });
   return domains;
+}
+
+function compileChoice(raw: unknown): ChoiceRules {
+  const r = new RuleReader('choice.json', raw);
+  return {
+    ...readMeta(r, 'choice'),
+    fix: { label: r.obj('fix').str('label') },
+    choiceSelector: r.selector('choiceSelector'),
+    dialogSelector: r.selector('dialogSelector'),
+    maxChoiceLength: r.num('maxChoiceLength', { min: 5, max: 300 }),
+    maxAncestorDepth: r.num('maxAncestorDepth', { min: 1, max: 10 }),
+    maxGroupTextLength: r.num('maxGroupTextLength', { min: 50, max: 10_000 }),
+    maxGroupControls: r.num('maxGroupControls', { min: 1, max: 20 }),
+    skipContext: r.regexList('skipContext'),
+    declinePatterns: r.regexList('declinePatterns'),
+    minContrast: r.num('minContrast', { min: 1, max: 21 }),
+    contrastRatioFactor: r.num('contrastRatioFactor', { min: 0.05, max: 1 }),
+    smallFontPx: r.num('smallFontPx', { min: 6, max: 20 }),
+    fontRatio: r.num('fontRatio', { min: 0.1, max: 1 }),
+    maxOptions: r.num('maxOptions', { min: 2, max: 20 }),
+  };
 }
 
 const LOOKALIKE_KINDS = ['homograph', 'confusable', 'near'] as const;

@@ -10,7 +10,7 @@ Its edge is deceptive *behavior*, not malware or antivirus.
 - The add-on itself is built to WCAG 2.2 AA.
 - Built by [a11ypract.org](https://a11ypract.org), an accessibility practice.
 
-Status: Phase 1 MVP. Seven detectors, an on-page overlay, a popup, and an options page.
+Status: Phase 1 MVP. Eight detectors, an on-page overlay, a popup, and an options page.
 
 ## What it detects
 
@@ -22,7 +22,8 @@ Status: Phase 1 MVP. Seven detectors, an on-page overlay, a popup, and an option
 | 4 | Pressure claim | "Only 2 left", "37 people are viewing this", "Selling fast". Raised when the number jumps around | Dim it and label it "Unverified claim" |
 | 5 | Hard-to-read renewal terms | Auto-renewal and billing text under 12px or under 4.5:1 contrast | Make it 16px, black on white |
 | 6 | Lopsided consent choice | A consent prompt where "no" is a plain link, under half the size, much fainter, or missing | Restyle "no" to match "yes" |
-| 7 | Look-alike web address | `paypa1.com`, `rnicrosoft.com`, look-alike letters from other alphabets, near typos | None. A warning banner that can be dismissed and never blocks the page |
+| 7 | Lopsided choice | A pale or tiny "No thanks", "Maybe later" or "Cancel membership" next to a prominent button; one radio option in pale or tiny text while another stands out (refund to store credit vs. your own card) | Restyle the weak choice to match the strong one |
+| 8 | Look-alike web address | `paypa1.com`, `rnicrosoft.com`, look-alike letters from other alphabets, near typos | None. A warning banner that can be dismissed and never blocks the page |
 
 All detectors are deterministic heuristics. No AI in this phase. Every fix can be undone.
 

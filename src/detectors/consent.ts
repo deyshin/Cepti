@@ -143,13 +143,13 @@ export function looksLikeButton(el: Element): boolean {
   return outlinedSides >= 3;
 }
 
-function area(el: Element): number {
+export function area(el: Element): number {
   const rect = el.getBoundingClientRect();
   return rect.width * rect.height;
 }
 
 /** Strips icons, arrows and punctuation around a caption: "✓ Accept all »" → "Accept all". */
-function cleanLabel(label: string): string {
+export function cleanLabel(label: string): string {
   return label.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
 }
 

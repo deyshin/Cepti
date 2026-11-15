@@ -6,6 +6,7 @@ export const DETECTOR_IDS = [
   'scarcity',
   'renewal-terms',
   'consent',
+  'choice',
   'lookalike',
 ] as const;
 

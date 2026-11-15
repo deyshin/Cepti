@@ -126,7 +126,7 @@ test.describe('options page', () => {
 
     const options = await openOptions(context, extensionId);
     await expect(options).toHaveTitle(/ settings$/);
-    await expect(options.getByRole('checkbox')).toHaveCount(8);
+    await expect(options.getByRole('checkbox')).toHaveCount(9);
     for (const box of await options.getByRole('checkbox').all()) await expect(box).toBeChecked();
 
     // Badges off: the list stays, the badges go.

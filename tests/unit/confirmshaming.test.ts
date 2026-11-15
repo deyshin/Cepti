@@ -158,3 +158,13 @@ describe('confirmshaming fix', () => {
     expect(button.getAttribute('aria-label')).toBe('No thanks, I hate saving money');
   });
 });
+
+describe('shaming declines found on Deon’s other products', () => {
+  const shame = loadRules().confirmshaming.shamePatterns;
+  it.each(['No, I like being disorganised', 'No, I prefer not knowing things'])('matches "%s"', (label) => {
+    expect(shame.some((pattern) => pattern.test(label))).toBe(true);
+  });
+  it.each(['No thanks', 'I prefer the weekly plan', 'I like being early'])('leaves "%s" alone', (label) => {
+    expect(shame.some((pattern) => pattern.test(label))).toBe(false);
+  });
+});

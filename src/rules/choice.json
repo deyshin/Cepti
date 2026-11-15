@@ -1,0 +1,51 @@
+{
+  "id": "choice",
+  "title": "Lopsided choice",
+  "summary": "Offers and option lists where one answer is made hard to see.",
+  "severity": "medium",
+  "explanations": {
+    "default": "The way to say no here is much harder to see than the way to say yes. Both choices should look the same.",
+    "small": "The way to say no here is in much smaller text than the way to say yes. Both choices should look the same.",
+    "option": "This choice is in small or pale text, and another one is made to stand out. Read every choice before you pick."
+  },
+  "fix": {
+    "label": "Make the choices look the same"
+  },
+  "choiceSelector": "button, a, [role=\"button\"], input[type=\"button\"], input[type=\"submit\"]",
+  "dialogSelector": "dialog[open], [role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"]",
+  "maxChoiceLength": 60,
+  "maxAncestorDepth": 4,
+  "maxGroupTextLength": 600,
+  "maxGroupControls": 4,
+  "skipContext": [
+    "\\bcookies?\\b",
+    "\\bconsent\\b",
+    "\\btrack(ing|ers?)\\b",
+    "\\bpersonal data\\b",
+    "\\bpersonali[sz]ed ads?\\b",
+    "\\blegitimate interest\\b",
+    "\\bgdpr\\b",
+    "\\bwe value your privacy\\b",
+    "\\byour privacy choices\\b"
+  ],
+  "declinePatterns": [
+    "^no,? thanks?( you)?$",
+    "^(no|nope|pass|skip|dismiss|decline|later|cancel|close)$",
+    "^(not|maybe) (now|today|right now|later|this time|yet)$",
+    "^(skip|skip (this|for now|this (step|offer|time)))$",
+    "^(i'?ll|i will) (pass|skip|do (it|this) later)$",
+    "^(remind|ask) me later$",
+    "^(continue|proceed|check ?out|go on) without( .{1,30})?$",
+    "^(continue|stay|stick) (with|on) (the |my )?(free|basic|standard|current)( plan| version| tier)?$",
+    "^(continue|stay) in (the )?browser$",
+    "^(continue|proceed) (to|with) cancel(lation|ling)?$",
+    "^(yes, )?(cancel|end|stop)( my| your| the)? (subscription|membership|plan|trial|account|renewal)( anyway)?$",
+    "^(no,? )?(i )?(do not|don'?t) want (this|it|that)$",
+    "^(opt out|unsubscribe|turn off|no,? i'?m (good|fine|ok|okay))$"
+  ],
+  "minContrast": 4.5,
+  "contrastRatioFactor": 0.6,
+  "smallFontPx": 12,
+  "fontRatio": 0.8,
+  "maxOptions": 5
+}
