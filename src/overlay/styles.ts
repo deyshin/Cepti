@@ -346,6 +346,75 @@ button {
 }
 .banner .btn { min-height: 36px; padding: 6px 14px; }
 
+/* ---- Report this page ---------------------------------------------------- */
+
+.report {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(420px, calc(100vw - 24px));
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.report-set { margin: 12px 0 0; padding: 0; border: 0; }
+.report-set legend, .report-label { display: block; margin: 12px 0 4px; padding: 0; font-size: 14px; font-weight: 700; }
+.opt { margin: 0; padding: 4px 0; display: flex; align-items: flex-start; gap: 8px; }
+.opt input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+.opt label { padding-top: 1px; }
+.report textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+.report-preview {
+  max-height: 220px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+}
+.report .panel-foot { margin-top: 12px; padding: 12px 0 0; }
+.report :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.pick-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  border: 3px solid var(--badge-fill);
+  outline: 3px solid var(--badge-ring);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.pick-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--badge-ring);
+  border-radius: 10px;
+  background: var(--badge-fill);
+  color: var(--badge-text);
+  font-weight: 600;
+}
+
 /* ---- Motion: only when the user has not asked for less ------------------- */
 
 @media (prefers-reduced-motion: no-preference) {
@@ -363,7 +432,7 @@ button {
 /* ---- Windows High Contrast and other forced-colors modes ---------------- */
 
 @media (forced-colors: active) {
-  .badge, .launcher, .panel, .item, .btn, .banner, .num {
+  .badge, .launcher, .panel, .item, .btn, .banner, .num, .report, .pick-hint {
     border: 2px solid CanvasText;
     background: Canvas;
     color: CanvasText;
@@ -376,6 +445,6 @@ button {
     outline: 3px solid Highlight;
     box-shadow: none;
   }
-  .spotlight { border-color: Highlight; outline: none; box-shadow: none; }
+  .spotlight, .pick-box { border-color: Highlight; outline: none; box-shadow: none; }
 }
 `;

@@ -54,6 +54,32 @@ export const STRINGS = {
   saidBannerDismissed: 'Warning closed. It is still in the list of findings.',
   bannerNote: (product: string) => `${product} checked the address on your device. Nothing was sent anywhere.`,
 
+  // Report this page.
+  reportOpen: 'Report this page',
+  reportTitle: 'Report this page',
+  reportIntro: 'Describe what was wrong here. The report is saved on your device only. Nothing is sent anywhere.',
+  reportReasonLegend: 'What was wrong?',
+  reportReasons: {
+    deceptive: 'It tried to trick me',
+    confusing: 'It was confusing',
+    unclear: 'Something was unclear',
+    blocked: 'I could not do what I came to do',
+  },
+  reportNoteLabel: 'What happened? (optional)',
+  reportNoteHelp: 'Your own words. Emails, phone numbers and card numbers are removed.',
+  reportPick: 'Point at the part of the page',
+  reportPickAgain: 'Point at a different part',
+  reportPicked: (selector: string) => `Marked: ${selector}`,
+  reportNotPicked: 'No part of the page is marked. The report will describe the page as a whole.',
+  reportPickHint: 'Click the part of the page you mean. With a keyboard: Tab to it and press Enter. Escape cancels.',
+  reportWords: 'Include the words on that part of the page',
+  reportWordsHelp: 'Left off, every letter is replaced by an x. Text you typed into the page is never included.',
+  reportPreviewLabel: 'Everything that will be saved',
+  reportSave: 'Save report',
+  reportCancel: 'Cancel',
+  saidReportSaved: 'Report saved to your device.',
+  saidPickCancelled: 'Nothing was marked.',
+
   // Toolbar popup.
   popupDocumentTitle: (product: string) => `${product}: findings on this page`,
   popupPageHeading: 'This page',
@@ -90,7 +116,7 @@ export const STRINGS = {
   optionsPrivacy: (product: string) => [
     `${product} works fully on your device. It makes no network requests, and has no analytics, no telemetry and no account.`,
     'It never reads what you type, and it never touches password fields.',
-    'It stores three things, in this browser only: your settings; the sites you paused or asked not to be warned about; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
+    'It stores four things, in this browser only: your settings; the sites you paused or asked not to be warned about; reports you chose to save; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
   ],
   optionsTimerCount: (count: number) =>
     count === 0
@@ -100,6 +126,13 @@ export const STRINGS = {
         : `${count} timers are remembered right now.`,
   optionsForgetTimers: 'Forget remembered timers',
   optionsForgot: (count: number) => (count === 1 ? 'Forgot 1 timer.' : `Forgot ${count} timers.`),
+  optionsReportsHeading: 'Reports',
+  optionsReportsHelp: 'Reports you saved with “Report this page”. They stay in this browser until you delete them.',
+  optionsReportCount: (count: number) =>
+    count === 0 ? 'No reports are saved.' : count === 1 ? '1 report is saved.' : `${count} reports are saved.`,
+  optionsReportsDownload: 'Download all reports',
+  optionsReportsDelete: 'Delete all reports',
+  optionsReportsDeleted: (count: number) => (count === 1 ? 'Deleted 1 report.' : `Deleted ${count} reports.`),
   optionsAboutHeading: 'About',
   optionsVersion: (product: string, version: string) => `${product} ${version}`,
   optionsBuiltBy: 'Built by a11ypract.org, an accessibility practice.',

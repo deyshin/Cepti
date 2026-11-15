@@ -8,6 +8,8 @@ import { isPaused, isTrustedLookalike, type Settings } from '@/lib/settings';
 import { STRINGS as S } from '@/lib/strings';
 import { excerpt } from '@/lib/text';
 import { Overlay, type BannerModel, type OverlayCallbacks } from '@/overlay/overlay';
+import { PRODUCT_NAME } from '@/brand';
+import { buildReport, type Report, type ReportDraft } from '@/report/report';
 import { detectorMetas, resolveSiteOverride, type Rules } from '@/rules';
 import type { Detector, DetectorId, Finding, FindingStatus, FindingView } from '@/types';
 
@@ -27,6 +29,8 @@ export interface ControllerHooks {
   /** The user chose "Do not warn me on this site" on the lookalike banner. */
   onTrustSite?(hostname: string): void;
   onDetectorError?(id: DetectorId, error: unknown): void;
+  /** The user reviewed a report and chose to save it. */
+  onSaveReport?(report: Report): void;
 }
 
 export interface ControllerOptions {
@@ -38,6 +42,8 @@ export interface ControllerOptions {
   now?: () => number;
   /** Overrides the document's hostname. For tests. */
   hostname?: string;
+  /** Written into reports. */
+  appVersion?: string;
   hooks?: ControllerHooks;
 }
 
@@ -76,6 +82,8 @@ export class Controller {
   private readonly detectors: Detector[];
   private readonly titles = new Map<DetectorId, string>();
   private readonly disabledHere: Set<DetectorId>;
+  private readonly appVersion: string;
+  private readonly now: () => number;
 
   private settings: Settings;
   private overlay: Overlay | null = null;
@@ -99,6 +107,8 @@ export class Controller {
     this.rules = options.rules;
     this.settings = options.settings;
     this.hooks = options.hooks ?? {};
+    this.appVersion = options.appVersion ?? '';
+    this.now = options.now ?? (() => Date.now());
     this.hostname = (options.hostname ?? options.doc.location?.hostname ?? '').toLowerCase();
 
     const site = resolveSiteOverride(this.rules, this.hostname);
@@ -220,6 +230,14 @@ export class Controller {
 
   togglePanel(): void {
     this.overlay?.togglePanel();
+  }
+
+  /** Opens the "Report this page" form. Works on pages with no findings too. */
+  startReport(): boolean {
+    if (!this.active) return false;
+    this.ensureOverlay().update({ findings: this.views(), showBadges: this.settings.showBadges, banner: this.bannerFor(this.views()) });
+    this.overlay?.openReport();
+    return true;
   }
 
   /** Runs the detectors now. Normally they run on their own; tests call this. */
@@ -415,9 +433,23 @@ export class Controller {
       this.report(0);
       return;
     }
-    this.overlay ??= new Overlay(this.doc, this.overlayCallbacks, (id) => this.env.elementFor(id));
-    this.overlay.update({ findings, showBadges: this.settings.showBadges, banner: this.bannerFor(findings) });
+    this.ensureOverlay().update({ findings, showBadges: this.settings.showBadges, banner: this.bannerFor(findings) });
     this.report(open);
+  }
+
+  private ensureOverlay(): Overlay {
+    this.overlay ??= new Overlay(this.doc, this.overlayCallbacks, (id) => this.env.elementFor(id), {
+      preview: (draft: ReportDraft) =>
+        buildReport(draft, {
+          doc: this.doc,
+          rules: this.rules.report,
+          findings: this.views(),
+          app: { name: PRODUCT_NAME, version: this.appVersion },
+          now: this.now,
+        }),
+      save: (report: Report) => this.hooks.onSaveReport?.(report),
+    });
+    return this.overlay;
   }
 
   /**

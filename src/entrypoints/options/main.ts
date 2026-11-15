@@ -1,8 +1,10 @@
 import { browser } from 'wxt/browser';
 import { PRODUCT_NAME } from '@/brand';
 import {
+  clearReports,
   clearTimerRecords,
   countTimerRecords,
+  loadReports,
   loadSettings,
   onSettingsChanged,
   updateSettings,
@@ -10,6 +12,7 @@ import {
 import { withHost, type Settings } from '@/lib/settings';
 import { STRINGS as S } from '@/lib/strings';
 import { h } from '@/overlay/finding-item';
+import { downloadJson } from '@/report/download';
 import { detectorMetas, loadRules } from '@/rules';
 import { renderDetectorToggles, syncDetectorToggles } from '@/ui/detector-toggles';
 import { adoptPageStyles } from '@/ui/page-styles';
@@ -48,6 +51,11 @@ const ui = {
   privacy: byId('privacy'),
   timerCount: byId('timer-count'),
   forgetTimers: byId<HTMLButtonElement>('forget-timers'),
+  reportsHeading: byId('reports-heading'),
+  reportsHelp: byId('reports-help'),
+  reportCount: byId('report-count'),
+  reportsDownload: byId<HTMLButtonElement>('reports-download'),
+  reportsDelete: byId<HTMLButtonElement>('reports-delete'),
   aboutHeading: byId('about-heading'),
   version: byId('version'),
   builtBy: byId('built-by'),
@@ -102,6 +110,13 @@ async function renderTimerCount(): Promise<void> {
   ui.forgetTimers.disabled = count === 0;
 }
 
+async function renderReportCount(): Promise<void> {
+  const count = (await loadReports()).length;
+  ui.reportCount.textContent = S.optionsReportCount(count);
+  ui.reportsDownload.disabled = count === 0;
+  ui.reportsDelete.disabled = count === 0;
+}
+
 async function main(): Promise<void> {
   adoptPageStyles(document);
   document.title = S.optionsDocumentTitle(PRODUCT_NAME);
@@ -123,6 +138,24 @@ async function main(): Promise<void> {
     ...S.optionsPrivacy(PRODUCT_NAME).map((paragraph) => h(document, 'p', { class: 'prose' }, paragraph)),
   );
   ui.forgetTimers.textContent = S.optionsForgetTimers;
+  ui.reportsHeading.textContent = S.optionsReportsHeading;
+  ui.reportsHelp.textContent = S.optionsReportsHelp;
+  ui.reportsDownload.textContent = S.optionsReportsDownload;
+  ui.reportsDelete.textContent = S.optionsReportsDelete;
+  ui.reportsDownload.addEventListener('click', () => {
+    void loadReports().then((reports) =>
+      downloadJson(document, `${PRODUCT_NAME.toLowerCase()}-reports.json`, { schema: 1, reports }),
+    );
+  });
+  ui.reportsDelete.addEventListener('click', () => {
+    void clearReports().then((count) => {
+      announce(S.optionsReportsDeleted(count));
+      void renderReportCount();
+      ui.reportsHeading.setAttribute('tabindex', '-1');
+      ui.reportsHeading.focus();
+    });
+  });
+  void renderReportCount();
   ui.aboutHeading.textContent = S.optionsAboutHeading;
   ui.version.textContent = S.optionsVersion(PRODUCT_NAME, browser.runtime.getManifest().version);
   ui.builtBy.textContent = S.optionsBuiltBy;

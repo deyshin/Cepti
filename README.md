@@ -126,12 +126,13 @@ These are hard constraints, not goals. Tests fail if they are broken.
   https), which is how it can see what is on a page and fix it; the browser describes that
   at install as access to the sites you visit. It does not ask for your browsing history,
   your tabs, or anything else.
-- **It stores three things, in `chrome.storage.local` on this browser only:**
+- **It stores four things, in `chrome.storage.local` on this browser only:**
   1. your settings;
   2. sites you paused, and sites where you asked not to see the look-alike warning again;
   3. for pages with sale timers: a short hash that stands for the page and timer, the
      seconds shown, and when. That is how a timer that starts over is spotted. Records
      expire after 24 hours and can be deleted from the options page.
+  4. reports you chose to save with "Report this page", until you delete them.
 - **No remote code.** Detector rules ship as local JSON.
 
 The same statement is on the options page.
@@ -241,6 +242,32 @@ decision first.
 
 ESLint is left out on purpose for now: its TypeScript support (`typescript-eslint`) does
 not accept TypeScript 7 yet. Strict `tsc` and the convention linter cover that ground.
+
+## Report this page
+
+For pages that are deceptive, confusing or unclear, or where you could not do what you
+came to do. Open it from the toolbar button or from the list of findings.
+
+1. Say what was wrong, and add a note in your own words if you like.
+2. Optionally point at the part of the page you mean (click it, or Tab to it and press Enter).
+3. Read the preview: it shows everything that will be saved.
+4. Save. You get a JSON file, and a copy is kept in this browser (Settings → Reports,
+   where all reports can be downloaded again or deleted).
+
+What a report holds: the page address without its query string, the window size, the
+structure, sizes and a few styles of the part you pointed at, your note, and what the
+detectors found. Words on the page are replaced letter by letter with "x" unless you tick
+"Include the words"; then emails, phone numbers and card numbers are removed. Text typed
+into the page, password fields and link targets are never included. Nothing is sent
+anywhere. Limits and the redaction patterns are in `src/rules/report.json`.
+
+Not part of it yet: a screenshot, a recording of what you did before the report, and
+sending a report to anyone.
+
+## Safari
+
+See [docs/SAFARI.md](docs/SAFARI.md). `npm run build:safari` makes the Safari build; the
+last step needs Xcode on a Mac and is untested.
 
 ## Later phases (not built)
 

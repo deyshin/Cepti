@@ -39,6 +39,7 @@ const ui = {
   detectorsSummary: byId('detectors-summary'),
   detectors: byId('detectors'),
   onDevice: byId('on-device'),
+  report: byId<HTMLButtonElement>('report'),
   openSettings: byId<HTMLButtonElement>('open-settings'),
 };
 
@@ -157,6 +158,13 @@ function wire(settings: Settings): void {
   });
 
   ui.openSettings.addEventListener('click', () => void browser.runtime.openOptionsPage());
+  // The form opens on the page itself, so this window gets out of the way.
+  ui.report.addEventListener('click', () => {
+    if (tabId === null) return;
+    void act({ type: 'start-report' }).then(() => {
+      if (!new URLSearchParams(location.search).has('tabId')) window.close();
+    });
+  });
 
   renderDetectorToggles(ui.detectors, detectorMetas(loadRules()), settings, refreshSoon);
   onSettingsChanged((next) => {
@@ -183,6 +191,7 @@ async function main(): Promise<void> {
   ui.detectorsSummary.textContent = S.detectorsHeading;
   ui.onDevice.textContent = S.onDevice;
   ui.openSettings.textContent = S.settings;
+  ui.report.textContent = S.reportOpen;
 
   const [settings, id] = await Promise.all([loadSettings(), findTab()]);
   tabId = id;

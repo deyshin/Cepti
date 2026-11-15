@@ -107,3 +107,27 @@ export async function countTimerRecords(): Promise<number> {
   const prefix = `${STORAGE_KEYS.timers}:`;
   return Object.keys(await browser.storage.local.get(null)).filter((key) => key.startsWith(prefix)).length;
 }
+
+// --- saved reports -----------------------------------------------------------
+//
+// "Report this page" keeps the reports the user chose to save, newest last,
+// so they can be downloaded again from the options page. Never sent anywhere.
+
+export async function loadReports(): Promise<unknown[]> {
+  const stored = await browser.storage.local.get(STORAGE_KEYS.reports);
+  const list = stored[STORAGE_KEYS.reports];
+  return Array.isArray(list) ? list : [];
+}
+
+/** Adds a report, dropping the oldest ones beyond `max`. */
+export async function saveReport(report: unknown, max: number): Promise<void> {
+  const list = [...(await loadReports()), report].slice(-max);
+  await browser.storage.local.set({ [STORAGE_KEYS.reports]: list });
+}
+
+/** Deletes every saved report. Returns how many were deleted. */
+export async function clearReports(): Promise<number> {
+  const count = (await loadReports()).length;
+  await browser.storage.local.remove(STORAGE_KEYS.reports);
+  return count;
+}

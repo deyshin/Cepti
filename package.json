@@ -13,6 +13,8 @@
     "build": "wxt build",
     "build:firefox": "wxt build -b firefox",
     "zip": "wxt zip",
+    "build:safari": "wxt build -b safari --mv3",
+    "zip:safari": "wxt zip -b safari --mv3",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "lint:conventions": "node scripts/lint-conventions.mjs",
     "lint": "npm run typecheck && npm run lint:conventions",

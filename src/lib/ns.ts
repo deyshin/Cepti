@@ -20,4 +20,5 @@ export const OVERLAY_TAG = `${NS}-overlay`;
 export const STORAGE_KEYS = {
   settings: `${NS}:settings`,
   timers: `${NS}:timers`,
+  reports: `${NS}:reports`,
 } as const;

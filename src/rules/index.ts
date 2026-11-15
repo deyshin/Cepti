@@ -24,6 +24,7 @@ import engineJson from './engine.json';
 import lookalikeJson from './lookalike.json';
 import precheckedJson from './prechecked.json';
 import reopenJson from './reopen.json';
+import reportJson from './report.json';
 import renewalTermsJson from './renewal-terms.json';
 import scarcityJson from './scarcity.json';
 import siteOverridesJson from './site-overrides.json';
@@ -209,6 +210,23 @@ export interface BadgeRules extends DetectorMeta {
   withinSeconds: number;
 }
 
+/** Limits and redaction rules for "Report this page". Not a detector. */
+export interface ReportRules {
+  maxNodes: number;
+  maxDepth: number;
+  maxTextLength: number;
+  maxNoteLength: number;
+  /** How many saved reports are kept in the browser. The oldest go first. */
+  maxStored: number;
+  styleProperties: string[];
+  /** Attributes copied as they are. Never `value`, `href` or `src`. */
+  keptAttributes: string[];
+  /** Attributes that hold words: masked or scrubbed like text. */
+  textAttributes: string[];
+  /** Applied to any words that are kept: emails, card numbers, phone numbers. */
+  scrub: { pattern: RegExp; with: string }[];
+}
+
 export interface ChoiceRules extends DetectorMeta {
   fix: { label: string };
   choiceSelector: string;
@@ -304,6 +322,7 @@ export interface Rules {
   autoplay: AutoplayRules;
   endless: EndlessRules;
   badge: BadgeRules;
+  report: ReportRules;
   lookalike: LookalikeRules;
   /** The bundled list of well-known domains, as written in top-domains.json. */
   topDomains: string[];
@@ -327,6 +346,7 @@ const BUNDLED: RawRules = {
   autoplay: autoplayJson,
   endless: endlessJson,
   badge: badgeJson,
+  report: reportJson,
   lookalike: lookalikeJson,
   topDomains: topDomainsJson,
 };
@@ -364,6 +384,7 @@ export function compileRules(raw: RawRules): Rules {
     autoplay: compileAutoplay(raw.autoplay),
     endless: compileEndless(raw.endless),
     badge: compileBadge(raw.badge),
+    report: compileReport(raw.report),
   };
 }
 
@@ -683,6 +704,24 @@ function compileBadge(raw: unknown): BadgeRules {
     controlSelector: r.selector('controlSelector'),
     maxBadgePx: r.num('maxBadgePx', { min: 8, max: 200 }),
     withinSeconds: r.num('withinSeconds', { min: 1, max: 3600 }),
+  };
+}
+
+function compileReport(raw: unknown): ReportRules {
+  const r = new RuleReader('report.json', raw);
+  return {
+    maxNodes: r.num('maxNodes', { min: 10, max: 2000 }),
+    maxDepth: r.num('maxDepth', { min: 1, max: 30 }),
+    maxTextLength: r.num('maxTextLength', { min: 20, max: 5000 }),
+    maxNoteLength: r.num('maxNoteLength', { min: 50, max: 10_000 }),
+    maxStored: r.num('maxStored', { min: 1, max: 200 }),
+    styleProperties: r.strList('styleProperties'),
+    keptAttributes: r.strList('keptAttributes'),
+    textAttributes: r.strList('textAttributes'),
+    scrub: r.objList('scrub').map((entry) => ({
+      pattern: new RegExp(entry.regex('pattern').source, 'g'),
+      with: entry.str('with'),
+    })),
   };
 }
 

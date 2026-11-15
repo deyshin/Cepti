@@ -14,7 +14,8 @@ export type ContentRequest =
   | { type: 'fix-all' }
   | { type: 'restore-dismissed' }
   | { type: 'show'; id: string }
-  | { type: 'toggle-panel' };
+  | { type: 'toggle-panel' }
+  | { type: 'start-report' };
 
 /** What the content script knows about its page. */
 export interface PageState {
@@ -39,6 +40,7 @@ const CONTENT_TYPES = new Set([
   'restore-dismissed',
   'show',
   'toggle-panel',
+  'start-report',
 ]);
 const BACKGROUND_TYPES = new Set(['findings-count', 'open-options', 'leave-page']);
 

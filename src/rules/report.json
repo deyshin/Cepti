@@ -1,0 +1,64 @@
+{
+  "maxNodes": 150,
+  "maxDepth": 8,
+  "maxTextLength": 200,
+  "maxNoteLength": 1000,
+  "maxStored": 20,
+  "styleProperties": [
+    "display",
+    "position",
+    "color",
+    "background-color",
+    "font-size",
+    "font-weight",
+    "line-height",
+    "text-decoration-line",
+    "opacity",
+    "padding",
+    "margin",
+    "border",
+    "border-radius",
+    "width",
+    "height",
+    "cursor",
+    "visibility",
+    "z-index"
+  ],
+  "keptAttributes": [
+    "role",
+    "type",
+    "class",
+    "id",
+    "for",
+    "disabled",
+    "hidden",
+    "open",
+    "aria-hidden",
+    "aria-expanded",
+    "aria-pressed",
+    "aria-checked",
+    "aria-disabled",
+    "aria-modal",
+    "aria-current"
+  ],
+  "textAttributes": [
+    "aria-label",
+    "title",
+    "alt",
+    "placeholder"
+  ],
+  "scrub": [
+    {
+      "pattern": "[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+",
+      "with": "[email]"
+    },
+    {
+      "pattern": "\\b(?:\\d[ -]?){13,19}\\b",
+      "with": "[card number]"
+    },
+    {
+      "pattern": "(?:\\+?\\d[\\d ().-]{7,}\\d)",
+      "with": "[phone number]"
+    }
+  ]
+}

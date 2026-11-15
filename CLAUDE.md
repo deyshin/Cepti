@@ -15,7 +15,8 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
 2. **Privacy.**
    - All detection on-device. No network calls in Phase 1. No analytics, no telemetry.
    - Never read or store typed input values. Never touch password fields.
-     Button captions go through `buttonLabel()` in `src/lib/dom.ts`; nothing else reads `.value`.
+     Button captions go through `buttonLabel()` in `src/lib/dom.ts`; nothing else reads `.value`,
+     except the note field of the add-on's own report form (the user's words to themselves).
    - Storage is `chrome.storage.local` only.
 3. **No remote code** (MV3). Detector rules ship as local JSON in `src/rules/`; code reads JSON.
 4. **Tunables live in JSON, not code.** Regex lists, keyword lists, thresholds, explanation
@@ -48,6 +49,7 @@ src/
   fixes/                   applies and undoes FixActions
   overlay/                 shadow-DOM badges, side panel, lookalike banner, shared finding card
   content/controller.ts    runs detectors, re-runs on MutationObserver (debounced), drives the overlay
+  report/                  "Report this page": redaction, page snapshot, report builder, download
   lib/                     shared helpers (dom, color, selector, text, hostname, settings, messages)
   ui/                      shared pieces of the popup and options page
   entrypoints/
@@ -118,6 +120,7 @@ npm run check        # all of the above
 npm run fixtures     # serve fixtures/ on localhost for manual testing
 npm run icons        # re-render public/icon/*.png, site/favicon.svg and site/og.png
 DEON_DIST=../deon/dist npm run test:e2e   # also run Deon Bench (see README)
+npm run build:safari # Safari build to .output/safari-mv3 (wrapping needs Xcode: docs/SAFARI.md)
 ```
 
 ## Sister project: Deon
@@ -161,8 +164,10 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   summarize with Chrome's built-in Prompt/Summarizer API (with a fallback when unavailable),
   check against user-set conditions (no selling data, no tracking, …), quote the conflicting
   clause. Save terms text + hash locally at sign-up. UI disclaimer: general info, not legal advice.
-- **Phase 3: "Report issue" to a11ypract.** Rolling in-memory interaction buffer (rrweb, masked),
-  local redaction (mask all text by default, no typed values, strip URL query/fragment, scrub
-  emails/phones/card numbers), mandatory review screen before send, explicit consent. Endpoint
-  configurable; for now export JSON locally only.
+- **Phase 3: "Report issue" to a11ypract.** Partly built: `src/report/` makes a locally
+  redacted report (words masked by default, no typed values, no query string, emails, phones
+  and card numbers scrubbed), shows all of it before saving, and saves it as a JSON file and
+  in local storage. Still to do, and not to build yet: the rolling interaction buffer
+  (rrweb, masked), a screenshot, and sending a report anywhere (explicit consent, endpoint
+  configurable).
 - **Phase 4: attention tools** (infinite-scroll speed bump, usage counter).

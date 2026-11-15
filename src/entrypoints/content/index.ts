@@ -1,8 +1,10 @@
 import { browser } from 'wxt/browser';
 import { Controller } from '@/content/controller';
-import { loadSettings, loadTimerStore, onSettingsChanged, updateSettings } from '@/lib/ext-storage';
+import { loadSettings, loadTimerStore, onSettingsChanged, saveReport, updateSettings } from '@/lib/ext-storage';
 import { isContentRequest, type BackgroundRequest } from '@/lib/messages';
 import { withHost } from '@/lib/settings';
+import { downloadJson } from '@/report/download';
+import { reportFileName } from '@/report/report';
 import { loadRules } from '@/rules';
 
 /**
@@ -32,12 +34,18 @@ export default defineContentScript({
       rules,
       settings,
       store,
+      appVersion: browser.runtime.getManifest().version,
       hooks: {
         onCount: (count) => tell({ type: 'findings-count', count }),
         onOpenSettings: () => tell({ type: 'open-options' }),
         onLeavePage: () => tell({ type: 'leave-page' }),
         onTrustSite: (hostname) => {
           void updateSettings((current) => withHost(current, 'trustedLookalikes', hostname, true));
+        },
+        onSaveReport: (report) => {
+          // Kept in this browser and handed to the user as a file. Never uploaded.
+          void saveReport(report, rules.report.maxStored).catch(() => undefined);
+          downloadJson(document, reportFileName(report), report);
         },
         onDetectorError: (id, error) => console.warn(`[detector ${id}]`, error),
       },
@@ -72,6 +80,9 @@ export default defineContentScript({
           break;
         case 'toggle-panel':
           controller.togglePanel();
+          break;
+        case 'start-report':
+          controller.startReport();
           break;
       }
       // Every request answers with the page's state after the action.

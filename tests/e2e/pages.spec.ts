@@ -159,3 +159,51 @@ test.describe('options page', () => {
     await expect(privacy.getByRole('button', { name: 'Forget remembered timers' })).toBeDisabled();
   });
 });
+
+test.describe('report this page', () => {
+  test('from the popup: mark a part, review, save to a file and to this browser only', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+    requests,
+  }) => {
+    await page.goto(server.url('choice.html'));
+    await expect(launcher(page)).toBeVisible();
+    const tabId = await activeTabId(background);
+    const popup = await openPopup(context, extensionId, tabId);
+    await popup.getByRole('button', { name: 'Report this page' }).click();
+    await popup.close();
+    await page.bringToFront();
+
+    const form = page.getByRole('region', { name: 'Report this page' });
+    await expect(form).toBeVisible();
+    await form.getByLabel('I could not do what I came to do').check();
+    await form.getByLabel('What happened? (optional)').fill('The cancel link is nearly invisible.');
+    await form.getByRole('button', { name: 'Point at the part of the page' }).click();
+    await page.locator('#cancel-link').click();
+    await expect(form.getByText('Marked: #cancel-link')).toBeVisible();
+    // Words are masked unless asked for.
+    await expect(form.getByRole('group', { name: 'Everything that will be saved' })).toContainText('xxxxxx xxxxxxxxxxxx');
+
+    const before = requests.length;
+    const [download] = await Promise.all([page.waitForEvent('download'), form.getByRole('button', { name: 'Save report' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/-report-\d{8}-\d{6}\.json$/);
+    await expect(form).toBeHidden();
+
+    const stored = await background.evaluate(() => chrome.storage.local.get('dpx:reports'));
+    const reports = stored['dpx:reports'] as { reason: string; note: string; page: { address: string } }[];
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.reason).toBe('blocked');
+    expect(reports[0]!.note).toBe('The cancel link is nearly invisible.');
+    expect(reports[0]!.page.address).toBe(server.url('choice.html'));
+    // Saving made no request to anywhere but the file itself.
+    expect(requests.slice(before).filter((url) => /^https?:/.test(url))).toEqual([]);
+
+    const options = await openOptions(context, extensionId);
+    await expect(options.getByText('1 report is saved.')).toBeVisible();
+    await options.getByRole('button', { name: 'Delete all reports' }).click();
+    await expect(options.getByText('No reports are saved.')).toBeVisible();
+  });
+});

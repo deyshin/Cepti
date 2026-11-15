@@ -1,7 +1,9 @@
 import { PRODUCT_NAME } from '@/brand';
-import { anchorRect, viewOf } from '@/lib/dom';
+import { anchorRect, isOurs, viewOf } from '@/lib/dom';
 import { ATTR_UI, OVERLAY_TAG } from '@/lib/ns';
 import { STRINGS as S } from '@/lib/strings';
+import { selectorFor } from '@/lib/selector';
+import { REPORT_REASONS, type Report, type ReportDraft, type ReportReason } from '@/report/report';
 import type { FindingView } from '@/types';
 import { createFindingItem, findingsSignature, h, svgIcon } from './finding-item';
 import { overlayCss } from './styles';
@@ -34,6 +36,12 @@ export interface OverlayCallbacks {
   onDismissBanner(): void;
   /** Never warn about this site again. */
   onStay(): void;
+}
+
+/** Builds and saves reports. The overlay only shows the form. */
+export interface ReportApi {
+  preview(draft: ReportDraft): Report;
+  save(report: Report): void;
 }
 
 export interface BannerModel {
@@ -90,6 +98,11 @@ export class Overlay {
   private readonly spotlight: HTMLElement;
 
   private banner: HTMLElement | null = null;
+  private reportBox: HTMLElement | null = null;
+  private reportDraft: ReportDraft = { reason: 'deceptive', note: '', element: null, includeWords: false };
+  private picking = false;
+  private readonly pickBox: HTMLElement;
+  private readonly pickHint: HTMLElement;
   private model: OverlayModel = { findings: [], showBadges: true, banner: null };
   private panelOpen = false;
   private readonly badges = new Map<string, HTMLButtonElement>();
@@ -108,6 +121,7 @@ export class Overlay {
     private readonly callbacks: OverlayCallbacks,
     /** Finds the page element a finding points at. */
     private readonly resolve: (findingId: string) => Element | null,
+    private readonly report?: ReportApi,
   ) {
     this.view = viewOf(doc);
 
@@ -158,6 +172,7 @@ export class Overlay {
         this.fixAllButton,
         this.showHiddenButton,
         this.el('span', { class: 'spacer' }),
+        this.el('button', { class: 'btn', type: 'button', 'data-action': 'report' }, S.reportOpen),
         this.el('button', { class: 'btn', type: 'button', 'data-action': 'settings' }, S.settings),
       ),
     );
@@ -165,7 +180,9 @@ export class Overlay {
     this.live = this.el('div', { class: 'vh', role: 'status', 'aria-live': 'polite' });
     this.spotlight = this.el('div', { class: 'spotlight', hidden: '' });
 
-    this.root.append(this.badgeLayer, this.spotlight, this.launcher, this.panel, this.live);
+    this.pickBox = this.el('div', { class: 'pick-box', hidden: '' });
+    this.pickHint = this.el('p', { class: 'pick-hint', hidden: '' }, S.reportPickHint);
+    this.root.append(this.badgeLayer, this.spotlight, this.pickBox, this.launcher, this.panel, this.pickHint, this.live);
     this.shadow.append(this.root);
 
     this.root.addEventListener('click', (event) => this.onClick(event));
@@ -262,6 +279,7 @@ export class Overlay {
     this.view.cancelAnimationFrame(this.frame);
     this.view.clearInterval(this.interval);
     this.view.clearTimeout(this.spotlightTimer);
+    this.stopPicking();
     this.host.remove();
   }
 
@@ -337,6 +355,18 @@ export class Overlay {
       case 'settings':
         this.callbacks.onOpenSettings();
         break;
+      case 'report':
+        this.openReport();
+        break;
+      case 'report-pick':
+        this.startPicking();
+        break;
+      case 'report-save':
+        this.saveReport();
+        break;
+      case 'report-cancel':
+        this.closeReport();
+        break;
       case 'leave':
         this.callbacks.onLeave();
         break;
@@ -355,6 +385,9 @@ export class Overlay {
       if (this.banner && active && this.banner.contains(active)) {
         event.preventDefault();
         this.callbacks.onDismissBanner();
+      } else if (this.reportBox && !this.reportBox.hidden && this.reportBox.contains(active)) {
+        event.preventDefault();
+        this.closeReport();
       } else if (this.panelOpen) {
         event.preventDefault();
         this.closePanel();
@@ -495,6 +528,161 @@ export class Overlay {
     );
     this.root.append(this.banner);
   }
+
+  // --- report this page --------------------------------------------------------
+
+  /** Opens the report form: reason, note, an optional pointer at the page, and a full preview. */
+  openReport(): void {
+    if (this.destroyed || !this.report) return;
+    if (this.panelOpen) this.closePanel(false);
+    this.reportDraft = { reason: 'deceptive', note: '', element: null, includeWords: false };
+    this.renderReport();
+    this.reportBox?.querySelector<HTMLElement>('h2')?.focus();
+  }
+
+  private closeReport(): void {
+    this.stopPicking();
+    this.reportBox?.remove();
+    this.reportBox = null;
+    if (!this.launcher.hidden) this.launcher.focus();
+  }
+
+  private renderReport(): void {
+    const draft = this.reportDraft;
+    const reasons = REPORT_REASONS.map((reason) => {
+      const input = this.el('input', { type: 'radio', name: 'reason', id: `reason-${reason}`, 'data-reason': reason });
+      input.checked = draft.reason === reason;
+      return this.el('p', { class: 'opt' }, input, this.el('label', { for: `reason-${reason}` }, S.reportReasons[reason]));
+    });
+    const note = this.el('textarea', { id: 'report-note', rows: '3', 'aria-describedby': 'report-note-help' });
+    note.value = draft.note; // lint-allow: no-typed-values
+    const wordsBox = this.el('input', { type: 'checkbox', id: 'report-words', 'aria-describedby': 'report-words-help' });
+    wordsBox.checked = draft.includeWords;
+    const preview = this.el('pre', { class: 'report-preview', tabindex: '0', role: 'group', 'aria-label': S.reportPreviewLabel });
+    const picked = this.el('p', { class: 'note', role: 'status' });
+
+    const refresh = () => {
+      // This is the add-on's own form, not the page: the note is the user's own message.
+      draft.note = note.value; // lint-allow: no-typed-values
+      draft.includeWords = wordsBox.checked;
+      const chosen = box.querySelector<HTMLInputElement>('input[name="reason"]:checked');
+      draft.reason = (chosen?.getAttribute('data-reason') as ReportReason | null) ?? draft.reason;
+      picked.textContent = draft.element?.isConnected ? S.reportPicked(selectorFor(draft.element)) : S.reportNotPicked;
+      preview.textContent = JSON.stringify(this.report?.preview(draft), null, 2);
+    };
+
+    const box = this.el(
+      'section',
+      { class: 'report', role: 'region', 'aria-labelledby': 'report-title' },
+      this.el('h2', { class: 'panel-title', id: 'report-title', tabindex: '-1' }, S.reportTitle),
+      this.el('p', { class: 'panel-intro' }, S.reportIntro),
+      this.el('fieldset', { class: 'report-set' }, this.el('legend', {}, S.reportReasonLegend), ...reasons),
+      this.el('label', { class: 'report-label', for: 'report-note' }, S.reportNoteLabel),
+      note,
+      this.el('p', { class: 'note', id: 'report-note-help' }, S.reportNoteHelp),
+      this.el(
+        'p',
+        { class: 'actions' },
+        this.el('button', { class: 'btn', type: 'button', 'data-action': 'report-pick' }, draft.element ? S.reportPickAgain : S.reportPick),
+      ),
+      picked,
+      this.el('p', { class: 'opt' }, wordsBox, this.el('label', { for: 'report-words' }, S.reportWords)),
+      this.el('p', { class: 'note', id: 'report-words-help' }, S.reportWordsHelp),
+      this.el('h3', { class: 'report-label' }, S.reportPreviewLabel),
+      preview,
+      this.el(
+        'div',
+        { class: 'panel-foot' },
+        this.el('button', { class: 'btn btn-primary', type: 'button', 'data-action': 'report-save' }, S.reportSave),
+        this.el('button', { class: 'btn', type: 'button', 'data-action': 'report-cancel' }, S.reportCancel),
+      ),
+    );
+    box.addEventListener('input', refresh);
+    box.addEventListener('change', refresh);
+    this.reportBox?.remove();
+    this.reportBox = box;
+    this.root.append(box);
+    refresh();
+  }
+
+  private saveReport(): void {
+    if (!this.report) return;
+    this.report.save(this.report.preview(this.reportDraft));
+    this.closeReport();
+    this.announce(S.saidReportSaved);
+  }
+
+  /**
+   * Lets the user point at part of the page. The form steps aside; the next
+   * click on the page (or Enter on the focused element) marks it. That one
+   * click is not passed on to the page. Escape cancels.
+   */
+  private startPicking(): void {
+    if (this.picking || !this.reportBox) return;
+    this.picking = true;
+    this.reportBox.hidden = true;
+    this.pickHint.hidden = false;
+    this.announce(S.reportPickHint);
+    this.doc.addEventListener('mousemove', this.onPickMove, true);
+    this.doc.addEventListener('click', this.onPickClick, true);
+    this.doc.addEventListener('keydown', this.onPickKey, true);
+  }
+
+  private stopPicking(): void {
+    if (!this.picking) return;
+    this.picking = false;
+    this.pickHint.hidden = true;
+    this.pickBox.hidden = true;
+    this.doc.removeEventListener('mousemove', this.onPickMove, true);
+    this.doc.removeEventListener('click', this.onPickClick, true);
+    this.doc.removeEventListener('keydown', this.onPickKey, true);
+  }
+
+  private finishPicking(element: Element | null): void {
+    this.stopPicking();
+    if (!this.reportBox) return;
+    if (element) this.reportDraft.element = element;
+    else this.announce(S.saidPickCancelled);
+    this.renderReport();
+    this.reportBox.querySelector<HTMLElement>('[data-action="report-pick"]')?.focus();
+  }
+
+  private outline(target: Element | null): void {
+    const rect = target && !isOurs(target) ? target.getBoundingClientRect() : null;
+    this.pickBox.hidden = !rect;
+    if (!rect) return;
+    this.pickBox.style.transform = `translate(${Math.round(rect.left)}px, ${Math.round(rect.top)}px)`;
+    this.pickBox.style.width = `${Math.round(rect.width)}px`;
+    this.pickBox.style.height = `${Math.round(rect.height)}px`;
+  }
+
+  private readonly onPickMove = (event: Event): void => {
+    this.outline(event.target as Element | null);
+  };
+
+  private readonly onPickClick = (event: Event): void => {
+    const target = event.target as Element | null;
+    if (!target || target.nodeType !== 1 || isOurs(target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.finishPicking(target);
+  };
+
+  private readonly onPickKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.finishPicking(null);
+    } else if (event.key === 'Enter') {
+      const focused = this.doc.activeElement;
+      if (!focused || focused === this.doc.body || isOurs(focused)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.finishPicking(focused);
+    } else if (event.key === 'Tab') {
+      this.view.setTimeout(() => this.outline(this.doc.activeElement), 0);
+    }
+  };
 
   // --- positioning ---------------------------------------------------------
 
