@@ -151,7 +151,8 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
 
 - Work order: scaffold → detectors 2 + 1 end-to-end with overlay → remaining detectors →
   popup/options → Playwright e2e. **Commit after each step.**
-- Do not put a model name or id in commits, PRs, or code.
+- Commits end with the `Co-Authored-By` trailer the tooling supplies, model name included.
+  Do not put a model name or id anywhere else: commit subjects and bodies, PRs, code.
 
 ## Later phases — do NOT build yet, keep the architecture ready
 
