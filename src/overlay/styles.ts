@@ -389,6 +389,7 @@ button {
   font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: pre;
 }
+.report-thumb { display: block; max-width: 100%; max-height: 140px; margin: 6px 0 0; border: 1px solid var(--border); border-radius: 6px; }
 .report .panel-foot { margin-top: 12px; padding: 12px 0 0; }
 .report :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .pick-box {

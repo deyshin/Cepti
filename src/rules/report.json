@@ -60,5 +60,23 @@
       "pattern": "(?:\\+?\\d[\\d ().-]{7,}\\d)",
       "with": "[phone number]"
     }
+  ],
+  "recordingSegmentSeconds": 20,
+  "screenshotQuality": 60,
+  "urlAttributes": [
+    "href",
+    "src",
+    "action",
+    "formaction",
+    "poster",
+    "xlink:href",
+    "data",
+    "cite",
+    "background"
+  ],
+  "droppedAttributes": [
+    "value",
+    "srcset",
+    "ping"
   ]
 }

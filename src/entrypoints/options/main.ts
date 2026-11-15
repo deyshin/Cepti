@@ -39,6 +39,9 @@ const ui = {
   badges: byId<HTMLInputElement>('badges'),
   badgesLabel: byId('badges-label'),
   badgesHelp: byId('badges-help'),
+  record: byId<HTMLInputElement>('record'),
+  recordLabel: byId('record-label'),
+  recordHelp: byId('record-help'),
   pausedHeading: byId('paused-heading'),
   pausedHelp: byId('paused-help'),
   pausedEmpty: byId('paused-empty'),
@@ -100,6 +103,7 @@ function renderHostList(
 function render(settings: Settings): void {
   syncDetectorToggles(ui.detectors, settings);
   ui.badges.checked = settings.showBadges;
+  ui.record.checked = settings.recordActions;
   renderHostList(ui.pausedList, ui.pausedEmpty, settings.pausedSites, 'pausedSites', ui.pausedHeading);
   renderHostList(ui.trustedList, ui.trustedEmpty, settings.trustedLookalikes, 'trustedLookalikes', ui.trustedHeading);
 }
@@ -127,6 +131,13 @@ async function main(): Promise<void> {
   ui.displayHeading.textContent = S.optionsDisplayHeading;
   ui.badgesLabel.textContent = S.optionsBadges;
   ui.badgesHelp.textContent = S.optionsBadgesHelp;
+  ui.recordLabel.textContent = S.optionsRecord;
+  ui.recordHelp.textContent = S.optionsRecordHelp;
+  ui.record.addEventListener('change', () => {
+    void updateSettings((current) => ({ ...current, recordActions: ui.record.checked })).then(() =>
+      announce(S.optionsSaved),
+    );
+  });
   ui.pausedHeading.textContent = S.optionsPausedHeading;
   ui.pausedHelp.textContent = S.optionsPausedHelp;
   ui.pausedEmpty.textContent = S.optionsPausedEmpty;

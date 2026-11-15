@@ -225,6 +225,14 @@ export interface ReportRules {
   textAttributes: string[];
   /** Applied to any words that are kept: emails, card numbers, phone numbers. */
   scrub: { pattern: RegExp; with: string }[];
+  /** The recording keeps the last one to two segments of this length. */
+  recordingSegmentSeconds: number;
+  /** JPEG quality of the optional picture, 1 to 100. */
+  screenshotQuality: number;
+  /** Attributes in a recording whose query string and fragment are cut off. */
+  urlAttributes: string[];
+  /** Attributes removed from a recording altogether. */
+  droppedAttributes: string[];
 }
 
 export interface ChoiceRules extends DetectorMeta {
@@ -718,6 +726,10 @@ function compileReport(raw: unknown): ReportRules {
     styleProperties: r.strList('styleProperties'),
     keptAttributes: r.strList('keptAttributes'),
     textAttributes: r.strList('textAttributes'),
+    recordingSegmentSeconds: r.num('recordingSegmentSeconds', { min: 5, max: 300 }),
+    screenshotQuality: r.num('screenshotQuality', { min: 1, max: 100 }),
+    urlAttributes: r.strList('urlAttributes'),
+    droppedAttributes: r.strList('droppedAttributes'),
     scrub: r.objList('scrub').map((entry) => ({
       pattern: new RegExp(entry.regex('pattern').source, 'g'),
       with: entry.str('with'),

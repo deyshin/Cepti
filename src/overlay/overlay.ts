@@ -42,6 +42,10 @@ export interface OverlayCallbacks {
 export interface ReportApi {
   preview(draft: ReportDraft): Report;
   save(report: Report): void;
+  /** A picture of the visible page as a data URL, or null if it cannot be taken. */
+  capture(): Promise<string | null>;
+  /** Events in the recording so far, or null when nothing is being recorded. */
+  recordingSize(): number | null;
 }
 
 export interface BannerModel {
@@ -99,7 +103,7 @@ export class Overlay {
 
   private banner: HTMLElement | null = null;
   private reportBox: HTMLElement | null = null;
-  private reportDraft: ReportDraft = { reason: 'deceptive', note: '', element: null, includeWords: false };
+  private reportDraft: ReportDraft = emptyDraft();
   private picking = false;
   private readonly pickBox: HTMLElement;
   private readonly pickHint: HTMLElement;
@@ -535,7 +539,7 @@ export class Overlay {
   openReport(): void {
     if (this.destroyed || !this.report) return;
     if (this.panelOpen) this.closePanel(false);
-    this.reportDraft = { reason: 'deceptive', note: '', element: null, includeWords: false };
+    this.reportDraft = emptyDraft();
     this.renderReport();
     this.reportBox?.querySelector<HTMLElement>('h2')?.focus();
   }
@@ -558,6 +562,26 @@ export class Overlay {
     note.value = draft.note; // lint-allow: no-typed-values
     const wordsBox = this.el('input', { type: 'checkbox', id: 'report-words', 'aria-describedby': 'report-words-help' });
     wordsBox.checked = draft.includeWords;
+    const shotBox = this.el('input', { type: 'checkbox', id: 'report-shot', 'aria-describedby': 'report-shot-help' });
+    shotBox.checked = draft.screenshot !== null;
+    const shotNote = this.el('p', { class: 'note', id: 'report-shot-help' }, S.reportShotHelp);
+    const thumb = this.el('img', { class: 'report-thumb', alt: S.reportShotAlt, hidden: '' });
+    const recorded = this.report?.recordingSize() ?? null;
+    const recordBox = this.el('input', { type: 'checkbox', id: 'report-rec', 'aria-describedby': 'report-rec-help' });
+    recordBox.checked = draft.includeRecording;
+    shotBox.addEventListener('change', () => {
+      if (!shotBox.checked) {
+        draft.screenshot = null;
+        return;
+      }
+      void this.takePicture().then((dataUrl) => {
+        draft.screenshot = dataUrl;
+        shotBox.checked = dataUrl !== null;
+        shotNote.textContent = dataUrl ? S.reportShotHelp : S.reportShotFailed;
+        if (!dataUrl) this.announce(S.reportShotFailed);
+        refresh();
+      });
+    });
     const preview = this.el('pre', { class: 'report-preview', tabindex: '0', role: 'group', 'aria-label': S.reportPreviewLabel });
     const picked = this.el('p', { class: 'note', role: 'status' });
 
@@ -568,7 +592,20 @@ export class Overlay {
       const chosen = box.querySelector<HTMLInputElement>('input[name="reason"]:checked');
       draft.reason = (chosen?.getAttribute('data-reason') as ReportReason | null) ?? draft.reason;
       picked.textContent = draft.element?.isConnected ? S.reportPicked(selectorFor(draft.element)) : S.reportNotPicked;
-      preview.textContent = JSON.stringify(this.report?.preview(draft), null, 2);
+      draft.includeRecording = recordBox.checked;
+      thumb.hidden = draft.screenshot === null;
+      if (draft.screenshot) thumb.src = draft.screenshot;
+      // The two heavy parts are named in the preview, not printed: megabytes of text help nobody.
+      const light = this.report?.preview({ ...draft, screenshot: null, includeRecording: false });
+      preview.textContent = JSON.stringify(
+        {
+          ...light,
+          screenshot: draft.screenshot ? S.reportShotSummary(Math.round((draft.screenshot.length * 0.75) / 1024)) : null,
+          recording: draft.includeRecording && recorded ? S.reportRecordingSummary(this.report?.recordingSize() ?? 0) : null,
+        },
+        null,
+        2,
+      );
     };
 
     const box = this.el(
@@ -588,6 +625,15 @@ export class Overlay {
       picked,
       this.el('p', { class: 'opt' }, wordsBox, this.el('label', { for: 'report-words' }, S.reportWords)),
       this.el('p', { class: 'note', id: 'report-words-help' }, S.reportWordsHelp),
+      this.el('p', { class: 'opt' }, shotBox, this.el('label', { for: 'report-shot' }, S.reportShot)),
+      shotNote,
+      thumb,
+      ...(recorded !== null
+        ? [
+            this.el('p', { class: 'opt' }, recordBox, this.el('label', { for: 'report-rec' }, S.reportRecording)),
+            this.el('p', { class: 'note', id: 'report-rec-help' }, S.reportRecordingHelp),
+          ]
+        : [this.el('p', { class: 'note' }, S.reportRecordingOff)]),
       this.el('h3', { class: 'report-label' }, S.reportPreviewLabel),
       preview,
       this.el(
@@ -603,6 +649,22 @@ export class Overlay {
     this.reportBox = box;
     this.root.append(box);
     refresh();
+  }
+
+  /** Takes the picture with this add-on's own interface out of the way. */
+  private async takePicture(): Promise<string | null> {
+    if (!this.report) return null;
+    const frame = () => new Promise<void>((done) => this.view.requestAnimationFrame(() => done()));
+    this.host.style.setProperty('visibility', 'hidden', 'important');
+    try {
+      await frame();
+      await frame();
+      return await this.report.capture();
+    } catch {
+      return null;
+    } finally {
+      this.host.style.removeProperty('visibility');
+    }
   }
 
   private saveReport(): void {
@@ -730,6 +792,10 @@ export class Overlay {
       }
     }
   }
+}
+
+function emptyDraft(): ReportDraft {
+  return { reason: 'deceptive', note: '', element: null, includeWords: false, screenshot: null, includeRecording: false };
 }
 
 function clamp(value: number, min: number, max: number): number {

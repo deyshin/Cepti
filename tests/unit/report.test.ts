@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Controller } from '@/content/controller';
 import { OVERLAY_TAG } from '@/lib/ns';
 import { defaultSettings } from '@/lib/settings';
 import { maskText, scrubText } from '@/report/redact';
-import { buildReport, reportFileName, type Report } from '@/report/report';
+import { redactEvents, type RecorderFactory } from '@/report/recorder';
+import { buildReport, lightCopy, reportFileName, type Report } from '@/report/report';
 import { snapshotElement } from '@/report/snapshot';
 import { loadRules } from '@/rules';
 import { loadFixture, removeAllFixtures, removeSandboxes, sandbox } from './helpers/fixture';
@@ -105,7 +106,7 @@ describe('building a report', () => {
   it('describes the page without its query string, and scrubs the note', async () => {
     const page = await loadFixture('choice');
     const report = buildReport(
-      { reason: 'blocked', note: ' Could not cancel. Mail me: dan@example.org ', element: page.doc.querySelector('#cancel-link'), includeWords: false },
+      { reason: 'blocked', note: ' Could not cancel. Mail me: dan@example.org ', element: page.doc.querySelector('#cancel-link'), includeWords: false, screenshot: null, includeRecording: false },
       { doc: page.doc, rules, findings: [], app: { name: 'Testapp', version: '1.2.3' }, now: () => Date.UTC(2026, 10, 15, 9, 30, 5) },
     );
     expect(report.schema).toBe(1);
@@ -197,5 +198,88 @@ describe('the report form on a page', () => {
     root.querySelector<HTMLElement>('[data-action="report-cancel"]')!.click();
     expect(root.querySelector('.report')).toBeNull();
     expect(saved).toEqual([]);
+  });
+});
+
+describe('recording and picture', () => {
+  it('trims addresses and removes typed values from recorded events', () => {
+    const events = [
+      { type: 4, data: { href: 'https://shop.example/cart?session=abc#pay', width: 800 } },
+      { type: 2, data: { node: { type: 5, textContent: 'secret comment', id: 9 } } },
+      { type: 2, data: { node: { attributes: { href: '/reset?token=xyz', src: 'a.png?v=2', value: 'typed', class: 'x' }, childNodes: [] } } },
+    ];
+    const json = JSON.stringify(redactEvents(events, rules));
+    expect(json).toContain('https://shop.example/cart');
+    expect(json).not.toMatch(/session=abc|token=xyz|v=2|typed|#pay|secret comment/);
+    expect(json).toContain('"class":"x"');
+    // The input is not changed.
+    expect(JSON.stringify(events)).toContain('token=xyz');
+  });
+
+  async function open(options: { recorder?: RecorderFactory; picture?: string | null; record?: boolean }) {
+    const page = await loadFixture('choice');
+    const saved: Report[] = [];
+    const settings = defaultSettings();
+    settings.recordActions = options.record ?? false;
+    let stopped = 0;
+    const controller = new Controller({
+      doc: page.doc,
+      rules: loadRules(),
+      settings,
+      recorder:
+        options.recorder ??
+        (() => ({ stop: () => stopped++, size: () => 2, events: () => [{ type: 4, data: { href: 'https://x.example/a' } }, { type: 3 }] })),
+      hooks: { onSaveReport: (report) => saved.push(report), onCapture: () => Promise.resolve(options.picture ?? null) },
+    });
+    controllers.push(controller);
+    controller.start();
+    controller.startReport();
+    const root = page.doc.querySelector(OVERLAY_TAG)!.shadowRoot!;
+    return { controller, saved, root, stopped: () => stopped, settings };
+  }
+
+  it('offers the recording only when recording is switched on, and saves it only when ticked', async () => {
+    const off = await open({ record: false });
+    expect(off.root.querySelector('#report-rec')).toBeNull();
+    expect(off.root.querySelector('.report')!.textContent).toContain('Recording is off');
+    off.root.querySelector<HTMLElement>('[data-action="report-save"]')!.click();
+    expect(off.saved[0]!.recording).toBeNull();
+
+    const on = await open({ record: true });
+    const box = on.root.querySelector<HTMLInputElement>('#report-rec')!;
+    expect(box.checked).toBe(false);
+    box.click();
+    expect(on.root.querySelector('.report-preview')!.textContent).toContain('recording of the last moments, 2 events');
+    on.root.querySelector<HTMLElement>('[data-action="report-save"]')!.click();
+    expect(on.saved[0]!.recording).toEqual({ format: 'rrweb', events: [{ type: 4, data: { href: 'https://x.example/a' } }, { type: 3 }] });
+    // The copy kept in the browser leaves the heavy parts out and says so.
+    expect(lightCopy(on.saved[0]!)).toMatchObject({ recording: null, screenshot: null, inFileOnly: ['recording'] });
+  });
+
+  it('stops recording when the setting is switched off or the site is paused', async () => {
+    const { controller, stopped, settings } = await open({ record: true });
+    controller.setSettings({ ...settings, recordActions: false });
+    expect(stopped()).toBe(1);
+    controller.setSettings({ ...settings, recordActions: true });
+    controller.stop();
+    expect(stopped()).toBe(2);
+  });
+
+  it('adds a picture when asked, with the add-on out of the frame, and says so when it cannot', async () => {
+    const picture = 'data:image/jpeg;base64,AAAA';
+    const { root, saved } = await open({ picture });
+    const box = root.querySelector<HTMLInputElement>('#report-shot')!;
+    box.click();
+    await vi.waitFor(() => expect(root.querySelector<HTMLImageElement>('.report-thumb')!.hidden).toBe(false));
+    expect(root.querySelector('.report-preview')!.textContent).toContain('picture of the page');
+    expect((root.host as HTMLElement).style.visibility).not.toBe('hidden');
+    root.querySelector<HTMLElement>('[data-action="report-save"]')!.click();
+    expect(saved[0]!.screenshot).toEqual({ dataUrl: picture });
+
+    const failing = await open({ picture: null });
+    const again = failing.root.querySelector<HTMLInputElement>('#report-shot')!;
+    again.click();
+    await vi.waitFor(() => expect(failing.root.querySelector('#report-shot-help')!.textContent).toContain('could not be taken'));
+    expect(again.checked).toBe(false);
   });
 });

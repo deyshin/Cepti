@@ -22,6 +22,10 @@ export interface ReportDraft {
   element: Element | null;
   /** Keep the page's words (scrubbed) instead of masking them. */
   includeWords: boolean;
+  /** A picture of the page as a data URL, if the user asked for one. */
+  screenshot: string | null;
+  /** Put the recording of the last moments into the report. */
+  includeRecording: boolean;
 }
 
 export interface Report {
@@ -34,6 +38,10 @@ export interface Report {
   page: { address: string; title: string; viewport: [number, number]; scroll: [number, number] };
   element: { selector: string; tree: SnapNode } | null;
   findings: { detector: string; title: string; severity: string; status: string; selector: string }[];
+  /** A JPEG of the visible page. Shows everything that was on screen. */
+  screenshot: { dataUrl: string } | null;
+  /** rrweb events from the last moments. Text and fields are masked. */
+  recording: { format: 'rrweb'; events: unknown[] } | null;
 }
 
 export interface ReportContext {
@@ -42,6 +50,8 @@ export interface ReportContext {
   findings: FindingView[];
   app: { name: string; version: string };
   now: () => number;
+  /** The recording so far, redacted, or null when nothing is being recorded. */
+  recording?: () => unknown[] | null;
 }
 
 export function buildReport(draft: ReportDraft, context: ReportContext): Report {
@@ -64,6 +74,8 @@ export function buildReport(draft: ReportDraft, context: ReportContext): Report 
       draft.element && draft.element.isConnected
         ? { selector: selectorFor(draft.element), tree: snapshotElement(draft.element, draft.includeWords, rules) }
         : null,
+    screenshot: draft.screenshot ? { dataUrl: draft.screenshot } : null,
+    recording: recordingFor(draft, context),
     findings: context.findings.map((finding) => ({
       detector: finding.detectorId,
       title: finding.title,
@@ -72,6 +84,18 @@ export function buildReport(draft: ReportDraft, context: ReportContext): Report 
       selector: finding.elementSelector,
     })),
   };
+}
+
+function recordingFor(draft: ReportDraft, context: ReportContext): Report['recording'] {
+  if (!draft.includeRecording) return null;
+  const events = context.recording?.();
+  return events && events.length > 0 ? { format: 'rrweb', events } : null;
+}
+
+/** The copy kept in the browser: the same report without its two heavy parts. */
+export function lightCopy(report: Report): Report & { inFileOnly: string[] } {
+  const inFileOnly = [report.screenshot ? 'screenshot' : '', report.recording ? 'recording' : ''].filter(Boolean);
+  return { ...report, screenshot: null, recording: null, inFileOnly };
 }
 
 /** A file name for a report: product name, date and time. */

@@ -13,10 +13,11 @@ function shippedFiles(dir = EXTENSION_OUTPUT, prefix = ''): [string, string][] {
 }
 
 test.describe('privacy: what the built extension is able to do', () => {
-  test('asks for the storage permission and nothing else', () => {
+  test('asks for storage and activeTab and nothing else', () => {
     const manifest = JSON.parse(readFileSync(join(EXTENSION_OUTPUT, 'manifest.json'), 'utf8'));
     expect(manifest.manifest_version).toBe(3);
-    expect(manifest.permissions).toEqual(['storage']);
+    // activeTab: a picture of the tab for a report, only after the toolbar button was pressed there.
+    expect(manifest.permissions).toEqual(['storage', 'activeTab']);
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.optional_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toBeUndefined();
@@ -50,11 +51,19 @@ test.describe('privacy: what the built extension is able to do', () => {
     }
   });
 
+  test('ships no character that makes the browser refuse a script', () => {
+    // U+FFFE and U+FFFF are not characters. Chrome rejects a content script that holds one.
+    for (const [path, text] of shippedFiles()) expect(/[\uFFFE\uFFFF]/.test(text), path).toBe(false);
+  });
+
   test('refers to no outside address', () => {
     const allowed = new Set([
       'http://www.w3.org/2000/svg', // the SVG namespace, not a request
       'http://*/*', // the manifest's "run on web pages" patterns
       'https://*/*',
+      // Links to documentation inside error messages of the recording library. Never requested.
+      'https://evilmartians.com/chronicles/postcss-8-plugin-migration',
+      'https://www.w3ctech.com/topic/2226',
     ]);
     const found = new Set<string>();
     for (const [, text] of shippedFiles()) {

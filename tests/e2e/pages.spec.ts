@@ -126,8 +126,10 @@ test.describe('options page', () => {
 
     const options = await openOptions(context, extensionId);
     await expect(options).toHaveTitle(/ settings$/);
-    await expect(options.getByRole('checkbox')).toHaveCount(14);
-    for (const box of await options.getByRole('checkbox').all()) await expect(box).toBeChecked();
+    await expect(options.getByRole('checkbox')).toHaveCount(15);
+    // Everything is on to begin with, except recording, which is the user's to switch on.
+    await expect(options.getByRole('checkbox', { name: /^Keep a short recording/ })).not.toBeChecked();
+    await expect(options.locator('input[type="checkbox"]:checked')).toHaveCount(14);
 
     // Badges off: the list stays, the badges go.
     await options.getByRole('checkbox', { name: /^Show numbered badges/ }).uncheck();
@@ -205,5 +207,60 @@ test.describe('report this page', () => {
     await expect(options.getByText('1 report is saved.')).toBeVisible();
     await options.getByRole('button', { name: 'Delete all reports' }).click();
     await expect(options.getByText('No reports are saved.')).toBeVisible();
+  });
+});
+
+test.describe('recording for reports', () => {
+  test('is off by default; switched on, it puts a masked recording into the saved file', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+  }) => {
+    // Off by default: the form says so.
+    await page.goto(server.url('choice.html'));
+    let tabId = await activeTabId(background);
+    await background.evaluate((id) => chrome.tabs.sendMessage(id, { type: 'start-report' }), tabId);
+    const form = page.getByRole('region', { name: 'Report this page' });
+    await expect(form.getByText('Recording is off.', { exact: false })).toBeVisible();
+    await form.getByRole('button', { name: 'Cancel' }).click();
+
+    const options = await openOptions(context, extensionId);
+    await options.getByLabel('Keep a short recording for reports').check();
+    await expect(options.getByRole('status')).toHaveText('Saved.');
+    await options.close();
+
+    await page.bringToFront();
+    await page.reload();
+    await expect(launcher(page)).toBeVisible();
+    await page.locator('#later').hover();
+    await page.locator('#r2').check();
+    await page.waitForTimeout(800);
+
+    tabId = await activeTabId(background);
+    await background.evaluate((id) => chrome.tabs.sendMessage(id, { type: 'start-report' }), tabId);
+    await form.getByLabel('Include a recording of the last moments on this page').check();
+    // A picture cannot be taken here (the toolbar button was not pressed): it says so and carries on.
+    await form.getByLabel('Include a picture of the page as it looks now').check();
+    await expect(form.getByText('The picture could not be taken.', { exact: false })).toBeVisible();
+
+    const [download] = await Promise.all([page.waitForEvent('download'), form.getByRole('button', { name: 'Save report' }).click()]);
+    const file = await download.path();
+    const saved = JSON.parse(await (await import('node:fs/promises')).readFile(file, 'utf8'));
+    expect(saved.screenshot).toBeNull();
+    expect(saved.recording.format).toBe('rrweb');
+    expect(saved.recording.events.length).toBeGreaterThan(2);
+    const text = JSON.stringify(saved.recording);
+    // Page words are masked in the recording, and the add-on's own interface is not in it.
+    expect(text).not.toContain('Parcelly');
+    expect(text).not.toContain('Cancel subscription');
+    expect(text).not.toContain('Report this page');
+
+    // The browser keeps the light copy only.
+    const stored = await background.evaluate(() => chrome.storage.local.get('dpx:reports'));
+    const kept = (stored['dpx:reports'] as { recording: unknown; inFileOnly: string[] }[])[0]!;
+    expect(kept.recording).toBeNull();
+    expect(kept.inFileOnly).toEqual(['recording']);
   });
 });

@@ -29,7 +29,9 @@ export interface PageState {
 export type BackgroundRequest =
   | { type: 'findings-count'; count: number }
   | { type: 'open-options' }
-  | { type: 'leave-page' };
+  | { type: 'leave-page' }
+  /** Asks for a JPEG of the visible part of the sender's tab. Answered with a data URL or null. */
+  | { type: 'capture-tab'; quality: number };
 
 const CONTENT_TYPES = new Set([
   'get-state',
@@ -42,7 +44,7 @@ const CONTENT_TYPES = new Set([
   'toggle-panel',
   'start-report',
 ]);
-const BACKGROUND_TYPES = new Set(['findings-count', 'open-options', 'leave-page']);
+const BACKGROUND_TYPES = new Set(['findings-count', 'open-options', 'leave-page', 'capture-tab']);
 
 /** True when a reply from a tab has the shape of a `PageState`. */
 export function isPageState(value: unknown): value is PageState {

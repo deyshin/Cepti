@@ -9,6 +9,7 @@ import { STRINGS as S } from '@/lib/strings';
 import { excerpt } from '@/lib/text';
 import { Overlay, type BannerModel, type OverlayCallbacks } from '@/overlay/overlay';
 import { PRODUCT_NAME } from '@/brand';
+import type { Recorder, RecorderFactory } from '@/report/recorder';
 import { buildReport, type Report, type ReportDraft } from '@/report/report';
 import { detectorMetas, resolveSiteOverride, type Rules } from '@/rules';
 import type { Detector, DetectorId, Finding, FindingStatus, FindingView } from '@/types';
@@ -31,6 +32,8 @@ export interface ControllerHooks {
   onDetectorError?(id: DetectorId, error: unknown): void;
   /** The user reviewed a report and chose to save it. */
   onSaveReport?(report: Report): void;
+  /** Takes a picture of the visible page. Resolves to a data URL, or null. */
+  onCapture?(): Promise<string | null>;
 }
 
 export interface ControllerOptions {
@@ -44,6 +47,8 @@ export interface ControllerOptions {
   hostname?: string;
   /** Written into reports. */
   appVersion?: string;
+  /** Starts the recording of recent actions. Left out, nothing is ever recorded. */
+  recorder?: RecorderFactory;
   hooks?: ControllerHooks;
 }
 
@@ -83,6 +88,8 @@ export class Controller {
   private readonly titles = new Map<DetectorId, string>();
   private readonly disabledHere: Set<DetectorId>;
   private readonly appVersion: string;
+  private readonly recorderFactory: RecorderFactory | null;
+  private recorder: Recorder | null = null;
   private readonly now: () => number;
 
   private settings: Settings;
@@ -108,6 +115,7 @@ export class Controller {
     this.settings = options.settings;
     this.hooks = options.hooks ?? {};
     this.appVersion = options.appVersion ?? '';
+    this.recorderFactory = options.recorder ?? null;
     this.now = options.now ?? (() => Date.now());
     this.hostname = (options.hostname ?? options.doc.location?.hostname ?? '').toLowerCase();
 
@@ -156,6 +164,7 @@ export class Controller {
       return;
     }
     if (!this.active) return;
+    this.syncRecorder();
 
     // Findings from detectors that were just switched off go away, unless a
     // fix is in place (then the user can still undo it).
@@ -264,12 +273,14 @@ export class Controller {
       attributes: true,
       attributeFilter: OBSERVED_ATTRIBUTES,
     });
+    this.syncRecorder();
     this.run();
   }
 
   /** Hands the page back: undoes every fix, removes the overlay, stops watching. */
   private deactivate(): void {
     this.active = false;
+    this.syncRecorder();
     this.observer?.disconnect();
     this.observer = null;
     this.view.clearTimeout(this.timer);
@@ -283,6 +294,21 @@ export class Controller {
     this.overlay?.destroy();
     this.overlay = null;
     this.report(0);
+  }
+
+  /** Records only while the add-on is active here and the user switched recording on. */
+  private syncRecorder(): void {
+    const wanted = this.active && this.settings.recordActions && this.recorderFactory !== null;
+    if (wanted && !this.recorder) {
+      try {
+        this.recorder = this.recorderFactory?.(this.doc, this.rules.report) ?? null;
+      } catch {
+        this.recorder = null;
+      }
+    } else if (!wanted && this.recorder) {
+      this.recorder.stop();
+      this.recorder = null;
+    }
   }
 
   // --- detection loop ------------------------------------------------------
@@ -446,8 +472,11 @@ export class Controller {
           findings: this.views(),
           app: { name: PRODUCT_NAME, version: this.appVersion },
           now: this.now,
+          recording: () => this.recorder?.events() ?? null,
         }),
       save: (report: Report) => this.hooks.onSaveReport?.(report),
+      capture: () => this.hooks.onCapture?.() ?? Promise.resolve(null),
+      recordingSize: () => this.recorder?.size() ?? null,
     });
     return this.overlay;
   }

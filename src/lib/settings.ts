@@ -11,6 +11,11 @@ export interface Settings {
   pausedSites: string[];
   /** Hostnames the user chose to stay on after a lookalike warning. */
   trustedLookalikes: string[];
+  /**
+   * Keep a short, masked recording of the last moments on each page, in memory
+   * only, so a report can include what led up to it. Off unless switched on.
+   */
+  recordActions: boolean;
 }
 
 export function defaultSettings(): Settings {
@@ -20,6 +25,7 @@ export function defaultSettings(): Settings {
     showBadges: true,
     pausedSites: [],
     trustedLookalikes: [],
+    recordActions: false,
   };
 }
 
@@ -36,6 +42,7 @@ export function normalizeSettings(raw: unknown): Settings {
     }
   }
   if (typeof stored.showBadges === 'boolean') settings.showBadges = stored.showBadges;
+  if (typeof stored.recordActions === 'boolean') settings.recordActions = stored.recordActions;
   settings.pausedSites = hostList(stored.pausedSites);
   settings.trustedLookalikes = hostList(stored.trustedLookalikes);
   return settings;

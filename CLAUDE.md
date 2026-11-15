@@ -14,6 +14,7 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
    use the neutral namespace in `src/lib/ns.ts`, so a rename never touches stored data.
 2. **Privacy.**
    - All detection on-device. No network calls in Phase 1. No analytics, no telemetry.
+   - Permissions are `storage` and `activeTab` only. Recording for reports is off by default.
    - Never read or store typed input values. Never touch password fields.
      Button captions go through `buttonLabel()` in `src/lib/dom.ts`; nothing else reads `.value`,
      except the note field of the add-on's own report form (the user's words to themselves).
@@ -146,6 +147,9 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   counted). Wait for the animation in tests.
 - **Vite adds a module-preload polyfill that calls `fetch()`.** It is switched off in
   `wxt.config.ts`; an end-to-end test checks the bundle has no network API.
+- **A raw U+FFFE in a content script stops the whole extension loading.** Chrome says the
+  file "isn't UTF-8 encoded". rrweb's bundled code has one; `wxt.config.ts` writes such
+  characters as escapes, and an end-to-end test checks for them.
 - **Node's types reach `src/` too.** `@types/node` is there for the config files and
   `tests/e2e` (checked by `tsconfig.node.json`). But WXT's types import Vite's, which pull
   in Node's globals, so `process` or `Buffer` in extension code passes the type checker.
@@ -164,10 +168,11 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   summarize with Chrome's built-in Prompt/Summarizer API (with a fallback when unavailable),
   check against user-set conditions (no selling data, no tracking, …), quote the conflicting
   clause. Save terms text + hash locally at sign-up. UI disclaimer: general info, not legal advice.
-- **Phase 3: "Report issue" to a11ypract.** Partly built: `src/report/` makes a locally
-  redacted report (words masked by default, no typed values, no query string, emails, phones
-  and card numbers scrubbed), shows all of it before saving, and saves it as a JSON file and
-  in local storage. Still to do, and not to build yet: the rolling interaction buffer
-  (rrweb, masked), a screenshot, and sending a report anywhere (explicit consent, endpoint
-  configurable).
+- **Phase 3: "Report issue" to a11ypract.** Built, local only: `src/report/` makes a redacted
+  report (words masked by default, no typed values, no query string, emails, phones and card
+  numbers scrubbed), with an optional picture (`activeTab`) and an optional masked rrweb
+  recording of the last moments (a setting, off by default, memory only). All of it is shown
+  before saving, and it is saved as a JSON file and, without the two heavy parts, in local
+  storage. Still to do, and not to build without a decision: sending a report anywhere
+  (explicit consent, endpoint configurable).
 - **Phase 4: attention tools** (infinite-scroll speed bump, usage counter).

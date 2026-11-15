@@ -4,7 +4,8 @@ import { loadSettings, loadTimerStore, onSettingsChanged, saveReport, updateSett
 import { isContentRequest, type BackgroundRequest } from '@/lib/messages';
 import { withHost } from '@/lib/settings';
 import { downloadJson } from '@/report/download';
-import { reportFileName } from '@/report/report';
+import { startRecorder } from '@/report/recorder';
+import { lightCopy, reportFileName } from '@/report/report';
 import { loadRules } from '@/rules';
 
 /**
@@ -35,6 +36,7 @@ export default defineContentScript({
       settings,
       store,
       appVersion: browser.runtime.getManifest().version,
+      recorder: startRecorder,
       hooks: {
         onCount: (count) => tell({ type: 'findings-count', count }),
         onOpenSettings: () => tell({ type: 'open-options' }),
@@ -44,9 +46,15 @@ export default defineContentScript({
         },
         onSaveReport: (report) => {
           // Kept in this browser and handed to the user as a file. Never uploaded.
-          void saveReport(report, rules.report.maxStored).catch(() => undefined);
+          // The picture and the recording go into the file only: they are too big to keep.
+          void saveReport(lightCopy(report), rules.report.maxStored).catch(() => undefined);
           downloadJson(document, reportFileName(report), report);
         },
+        onCapture: () =>
+          browser.runtime
+            .sendMessage({ type: 'capture-tab', quality: rules.report.screenshotQuality } satisfies BackgroundRequest)
+            .then((answer: unknown) => (typeof answer === 'string' && answer.startsWith('data:image/') ? answer : null))
+            .catch(() => null),
         onDetectorError: (id, error) => console.warn(`[detector ${id}]`, error),
       },
     });

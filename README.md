@@ -122,7 +122,8 @@ These are hard constraints, not goals. Tests fail if they are broken.
 - **No analytics, no telemetry, no account.**
 - **It never reads what you type and never touches password fields.** Detectors read page
   text and author-written captions only. Text fields, text areas and editable regions are skipped.
-- **It asks for one permission: `storage`.** Its content script runs on web pages (http and
+- **It asks for two permissions: `storage`, and `activeTab`** (to take a picture of a tab for
+  a report, only when you ask for one and only after you pressed its toolbar button there). Its content script runs on web pages (http and
   https), which is how it can see what is on a page and fix it; the browser describes that
   at install as access to the sites you visit. It does not ask for your browsing history,
   your tabs, or anything else.
@@ -235,8 +236,8 @@ name is written, and `npm run lint` keeps it that way. Stored settings are not a
 
 ## Dependencies
 
-WXT, TypeScript, Vitest (with its Playwright browser provider) and Playwright, plus Vite,
-which WXT and Vitest require, and Node's type definitions (`@types/node`), so the config
+WXT, TypeScript, Vitest (with its Playwright browser provider), Playwright and rrweb (the
+recording for reports), plus Vite, which WXT and Vitest require, and Node's type definitions (`@types/node`), so the config
 files and end-to-end specs are type-checked too. Nothing else. Adding a dependency needs a
 decision first.
 
@@ -261,8 +262,23 @@ detectors found. Words on the page are replaced letter by letter with "x" unless
 into the page, password fields and link targets are never included. Nothing is sent
 anywhere. Limits and the redaction patterns are in `src/rules/report.json`.
 
-Not part of it yet: a screenshot, a recording of what you did before the report, and
-sending a report to anyone.
+Two optional extras, both off unless you choose them:
+
+- **A picture of the page.** Tick "Include a picture" on the report form. It shows everything
+  on screen, including anything typed, so take it before typing something private. It only
+  works when the report was opened from the toolbar button; that is what lets the browser
+  take it.
+- **A recording of the last moments.** Switch on "Keep a short recording for reports" in
+  Settings. From then on about the last half minute on each page is held in memory
+  ([rrweb](https://github.com/rrweb-io/rrweb) format). All text is replaced by asterisks,
+  every field is masked, and comments, scripts and images are left out. It is dropped when
+  you leave the page and reaches a file only if you tick "Include a recording" on a report.
+  It makes pages a little heavier, which is why it is off by default.
+
+The picture and the recording go into the saved file only. The copy kept in the browser
+leaves them out, because they are large.
+
+Not part of it yet: sending a report to anyone.
 
 ## Safari
 

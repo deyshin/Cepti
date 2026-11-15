@@ -9,7 +9,7 @@ import { isBackgroundRequest } from '@/lib/messages';
  * It holds no state of its own, so it is safe for the browser to stop it.
  */
 export default defineBackground(() => {
-  browser.runtime.onMessage.addListener((message, sender): undefined => {
+  browser.runtime.onMessage.addListener((message, sender, sendResponse): true | undefined => {
     if (!isBackgroundRequest(message)) return;
     const tabId = sender.tab?.id;
 
@@ -25,6 +25,10 @@ export default defineBackground(() => {
         if (tabId === undefined) return;
         void leavePage(tabId);
         return;
+      case 'capture-tab':
+        // Only works after the user pressed the toolbar button on this tab (activeTab).
+        void capture(sender.tab?.windowId, message.quality).then(sendResponse);
+        return true;
     }
   });
 
@@ -44,6 +48,18 @@ async function setBadge(tabId: number, count: number): Promise<void> {
     }
   } catch {
     // The tab closed before we got here.
+  }
+}
+
+/** A JPEG of what the tab shows right now, as a data URL. Null if the browser says no. */
+async function capture(windowId: number | undefined, quality: number): Promise<string | null> {
+  try {
+    const options = { format: 'jpeg' as const, quality };
+    return windowId === undefined
+      ? await browser.tabs.captureVisibleTab(options)
+      : await browser.tabs.captureVisibleTab(windowId, options);
+  } catch {
+    return null;
   }
 }
 
