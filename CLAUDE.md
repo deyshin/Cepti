@@ -82,7 +82,8 @@ Finding = { id, detectorId, severity, elementSelector, plainExplanation, fix?: F
 - Use `root.defaultView` for `getComputedStyle`. Never use `instanceof` on elements
   (tests run detectors on an iframe document, which is another realm). Use `tagName` / `matches()`.
 - `FixAction` is plain data (it crosses the messaging boundary). `src/fixes/` applies it.
-- Every fix is reversible. Never block page interaction (the lookalike banner is the one exception).
+- Every fix is reversible. Never block page interaction. The lookalike banner is a
+  non-modal warning the user can dismiss; it takes no focus and traps nothing.
 - Explanation text: 6th–8th grade reading level, at most 2 sentences. A test checks both.
 
 Phase 1 detectors: `prechecked`, `confirmshaming`, `countdown`, `scarcity`,

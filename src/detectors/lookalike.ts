@@ -18,9 +18,10 @@ import { hostnameOf, makeFinding, type DetectorEnv } from './env';
  * Only the hostname is read. Nothing on the page is looked at, and nothing
  * is looked up anywhere: the list ships with the extension.
  *
- * There is no fix for a fake address. The first two kinds raise the blocking
- * banner. "Near" is listed without blocking, because honest sites can be one
- * letter away from a famous name.
+ * There is no fix for a fake address. The first two kinds raise a warning
+ * banner at the top of the page. It never blocks the page and can be closed.
+ * "Near" is only listed, because honest sites can be one letter away from a
+ * famous name.
  */
 
 export interface LookalikeVerdict {
@@ -48,8 +49,8 @@ export function createLookalikeDetector(rules: LookalikeRules, env: DetectorEnv)
       return [
         makeFinding(env, rules, root.documentElement, {
           explanation: explain(rules, key, { host: verdict.domain, brand: verdict.brand }),
-          // Kinds that raise the blocking banner are high; the rest are listed quietly.
-          severity: rules.blockOn.includes(verdict.kind) ? 'high' : 'medium',
+          // Kinds that raise the warning banner are high; the rest are listed quietly.
+          severity: rules.bannerOn.includes(verdict.kind) ? 'high' : 'medium',
           variant: verdict.kind,
         }),
       ];

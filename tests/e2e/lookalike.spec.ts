@@ -6,30 +6,42 @@ import { expect, launcher, openOptions, test } from './harness';
  */
 
 const banner = (page: import('@playwright/test').Page) =>
-  page.getByRole('alertdialog', { name: 'This may be a fake website' });
+  page.getByRole('region', { name: 'Web address warning' });
 
 test.describe('lookalike domain warning', () => {
-  test('blocks a confusable address with a modal warning that starts on the safe choice', async ({ page, server }) => {
+  test('warns about a confusable address without blocking the page', async ({ page, server }) => {
     await page.goto(server.urlOn('paypa1.com', 'lookalike.html'));
 
     await expect(banner(page)).toBeVisible();
+    await expect(banner(page).getByRole('alert')).toContainText('This may be a fake website');
     await expect(
       banner(page).getByText('This address is paypa1.com. It looks like paypal.com, but it is not the same site.'),
     ).toBeVisible();
-    await expect(banner(page).getByRole('button', { name: 'Leave this page' })).toBeFocused();
+    await expect(launcher(page)).toHaveText('1 finding');
 
-    // The page behind cannot be used, by mouse or keyboard.
-    expect(await page.evaluate(() => document.body.inert)).toBe(true);
-    await expect(page.locator('#continue')).not.toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(banner(page).getByRole('button', { name: 'Stay on this page' })).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(banner(page).getByRole('button', { name: 'Leave this page' })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(banner(page).getByRole('button', { name: 'Stay on this page' })).toBeFocused();
+    // The page behind still works, by mouse and keyboard, and focus was not taken.
+    expect(await page.evaluate(() => document.body.inert)).toBe(false);
+    await expect(banner(page).getByRole('button', { name: 'Leave this page' })).not.toBeFocused();
+    await page.locator('#email').click();
+    await expect(page.locator('#email')).toBeFocused();
+
+    // Escape closes it from inside; the finding stays in the list.
+    await banner(page).getByRole('button', { name: 'Leave this page' }).focus();
+    await page.keyboard.press('Escape');
+    await expect(banner(page)).toBeHidden();
+    await expect(launcher(page)).toHaveText('1 finding');
   });
 
-  test('"Stay on this page" is remembered, listed in settings, and can be taken back', async ({
+  test('"Dismiss" closes the warning until the next visit', async ({ page, server }) => {
+    await page.goto(server.urlOn('paypa1.com', 'lookalike.html'));
+    await banner(page).getByRole('button', { name: 'Dismiss this warning' }).click();
+    await expect(banner(page)).toBeHidden();
+    await expect(launcher(page)).toHaveText('1 finding');
+    await page.reload();
+    await expect(banner(page)).toBeVisible();
+  });
+
+  test('"Do not warn me on this site" is remembered, listed in settings, and can be taken back', async ({
     page,
     server,
     context,
@@ -37,9 +49,8 @@ test.describe('lookalike domain warning', () => {
   }) => {
     const url = server.urlOn('paypa1.com', 'lookalike.html');
     await page.goto(url);
-    await banner(page).getByRole('button', { name: 'Stay on this page' }).click();
+    await banner(page).getByRole('button', { name: 'Do not warn me on this site' }).click();
     await expect(banner(page)).toBeHidden();
-    expect(await page.evaluate(() => document.body.inert)).toBe(false);
 
     // No warning on the next visit.
     await page.reload();
@@ -81,7 +92,7 @@ test.describe('lookalike domain warning', () => {
     ).toBeVisible();
   });
 
-  test('lists a one-typo address without blocking the page', async ({ page, server }) => {
+  test('lists a one-typo address without a banner', async ({ page, server }) => {
     await page.goto(server.urlOn('paypall.com', 'lookalike.html'));
     await expect(launcher(page)).toHaveText('1 finding');
     await expect(banner(page)).toBeHidden();

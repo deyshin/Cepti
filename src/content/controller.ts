@@ -24,7 +24,7 @@ export interface ControllerHooks {
   onOpenSettings?(): void;
   /** The user chose "Leave this page" on the lookalike banner. */
   onLeavePage?(): void;
-  /** The user chose "Stay on this page" on the lookalike banner. */
+  /** The user chose "Do not warn me on this site" on the lookalike banner. */
   onTrustSite?(hostname: string): void;
   onDetectorError?(id: DetectorId, error: unknown): void;
 }
@@ -90,6 +90,8 @@ export class Controller {
   /** True while a fix or an undo of ours is changing the page. */
   private acting = false;
   private lastCount = -1;
+  /** The address warning was closed on this page load. The finding stays listed. */
+  private bannerDismissed = false;
 
   constructor(options: ControllerOptions) {
     this.doc = options.doc;
@@ -150,7 +152,7 @@ export class Controller {
     for (const [id, entry] of this.entries) {
       if (!this.isEnabled(entry.finding.detectorId) && entry.status !== 'fixed') this.entries.delete(id);
     }
-    // "Stay on this page" may have been chosen in another tab.
+    // "Do not warn me on this site" may have been chosen in another tab.
     if (isTrustedLookalike(settings, this.hostname)) {
       for (const entry of this.entries.values()) {
         if (entry.finding.detectorId === 'lookalike' && entry.status === 'open') entry.status = 'dismissed';
@@ -259,6 +261,7 @@ export class Controller {
       for (const entry of this.entries.values()) entry.undo?.();
     });
     this.entries.clear();
+    this.bannerDismissed = false;
     this.overlay?.destroy();
     this.overlay = null;
     this.report(0);
@@ -418,10 +421,12 @@ export class Controller {
   }
 
   /**
-   * The blocking banner is for high-confidence address warnings only. A
-   * "one typo away" match is listed like any other finding, without blocking.
+   * The warning banner is for high-confidence address warnings only. A "one
+   * typo away" match is listed like any other finding. The banner never blocks
+   * the page; closing it hides it until the next page load.
    */
   private bannerFor(findings: FindingView[]): BannerModel | null {
+    if (this.bannerDismissed) return null;
     const lookalike = findings.find(
       (f) => f.detectorId === 'lookalike' && f.status === 'open' && f.severity === 'high',
     );
@@ -437,6 +442,11 @@ export class Controller {
     onFixAll: () => void this.fixAll(),
     onOpenSettings: () => this.hooks.onOpenSettings?.(),
     onLeave: () => this.hooks.onLeavePage?.(),
+    onDismissBanner: () => {
+      this.bannerDismissed = true;
+      this.render();
+      this.overlay?.announce(S.saidBannerDismissed);
+    },
     onStay: () => {
       for (const entry of this.entries.values()) {
         if (entry.finding.detectorId === 'lookalike' && entry.status === 'open') entry.status = 'dismissed';

@@ -22,7 +22,7 @@ Status: Phase 1 MVP. Seven detectors, an on-page overlay, a popup, and an option
 | 4 | Pressure claim | "Only 2 left", "37 people are viewing this", "Selling fast". Raised when the number jumps around | Dim it and label it "Unverified claim" |
 | 5 | Hard-to-read renewal terms | Auto-renewal and billing text under 12px or under 4.5:1 contrast | Make it 16px, black on white |
 | 6 | Lopsided consent choice | A consent prompt where "no" is a plain link, under half the size, much fainter, or missing | Restyle "no" to match "yes" |
-| 7 | Look-alike web address | `paypa1.com`, `rnicrosoft.com`, look-alike letters from other alphabets, near typos | None. A warning banner |
+| 7 | Look-alike web address | `paypa1.com`, `rnicrosoft.com`, look-alike letters from other alphabets, near typos | None. A warning banner that can be dismissed and never blocks the page |
 
 All detectors are deterministic heuristics. No AI in this phase. Every fix can be undone.
 
@@ -122,7 +122,7 @@ These are hard constraints, not goals. Tests fail if they are broken.
   your tabs, or anything else.
 - **It stores three things, in `chrome.storage.local` on this browser only:**
   1. your settings;
-  2. sites you paused, and sites you chose to stay on after a look-alike warning;
+  2. sites you paused, and sites where you asked not to see the look-alike warning again;
   3. for pages with sale timers: a short hash that stands for the page and timer, the
      seconds shown, and when. That is how a timer that starts over is spotted. Records
      expire after 24 hours and can be deleted from the options page.

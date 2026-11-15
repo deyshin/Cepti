@@ -17,8 +17,9 @@ import { overlayCss } from './styles';
  *  - badges are buttons with accessible names; the panel is a named region;
  *  - everything works from the keyboard; Escape closes the panel and returns
  *    focus to where it came from;
- *  - nothing here blocks the page, except the lookalike banner, which is a
- *    real modal (focus is trapped and the page behind is inert).
+ *  - nothing here blocks the page. The lookalike banner is a non-modal
+ *    warning: it is announced (role="alert"), takes no focus, traps nothing,
+ *    and closes with its Dismiss button or Escape.
  */
 
 export interface OverlayCallbacks {
@@ -29,6 +30,9 @@ export interface OverlayCallbacks {
   onFixAll(): void;
   onOpenSettings(): void;
   onLeave(): void;
+  /** Close the address warning for this page load. */
+  onDismissBanner(): void;
+  /** Never warn about this site again. */
   onStay(): void;
 }
 
@@ -41,7 +45,7 @@ export interface OverlayModel {
   /** Every finding, whatever its status. */
   findings: FindingView[];
   showBadges: boolean;
-  /** When set, the blocking lookalike banner is shown. */
+  /** When set, the lookalike warning banner is shown. */
   banner: BannerModel | null;
 }
 
@@ -85,7 +89,7 @@ export class Overlay {
   private readonly live: HTMLElement;
   private readonly spotlight: HTMLElement;
 
-  private backdrop: HTMLElement | null = null;
+  private banner: HTMLElement | null = null;
   private model: OverlayModel = { findings: [], showBadges: true, banner: null };
   private panelOpen = false;
   private readonly badges = new Map<string, HTMLButtonElement>();
@@ -95,7 +99,6 @@ export class Overlay {
   private interval = 0;
   private spotlightTimer = 0;
   private spotlightTarget: Element | null = null;
-  private bodyWasInert: boolean | null = null;
   private destroyed = false;
 
   private readonly onViewportChange = () => this.schedulePosition();
@@ -199,7 +202,7 @@ export class Overlay {
 
   /** Opens the panel and moves focus into it (to one finding, if given). */
   openPanel(focusFindingId?: string): void {
-    if (this.destroyed || this.backdrop) return;
+    if (this.destroyed) return;
     this.panelOpen = true;
     this.panel.hidden = false;
     this.listSignature = '';
@@ -259,7 +262,6 @@ export class Overlay {
     this.view.cancelAnimationFrame(this.frame);
     this.view.clearInterval(this.interval);
     this.view.clearTimeout(this.spotlightTimer);
-    this.releasePage();
     this.host.remove();
   }
 
@@ -338,6 +340,9 @@ export class Overlay {
       case 'leave':
         this.callbacks.onLeave();
         break;
+      case 'dismiss-banner':
+        this.callbacks.onDismissBanner();
+        break;
       case 'stay':
         this.callbacks.onStay();
         break;
@@ -345,40 +350,24 @@ export class Overlay {
   }
 
   private onKeydown(event: KeyboardEvent): void {
-    if (this.backdrop) {
-      if (event.key === 'Tab') this.trapTab(event);
-    } else if (event.key === 'Escape' && this.panelOpen) {
-      event.preventDefault();
-      this.closePanel();
+    if (event.key === 'Escape') {
+      const active = this.shadow.activeElement;
+      if (this.banner && active && this.banner.contains(active)) {
+        event.preventDefault();
+        this.callbacks.onDismissBanner();
+      } else if (this.panelOpen) {
+        event.preventDefault();
+        this.closePanel();
+      }
     }
     event.stopPropagation();
-  }
-
-  /** Keeps Tab inside the banner while it is open. */
-  private trapTab(event: KeyboardEvent): void {
-    if (!this.backdrop) return;
-    const buttons = Array.from(this.backdrop.querySelectorAll('button'));
-    const first = buttons[0];
-    const last = buttons[buttons.length - 1];
-    if (!first || !last) return;
-    const active = this.shadow.activeElement;
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    } else if (!active || !this.backdrop.contains(active)) {
-      event.preventDefault();
-      first.focus();
-    }
   }
 
   // --- rendering -----------------------------------------------------------
 
   private syncBadges(): void {
     const wanted = new Map<string, FindingView>();
-    if (this.model.showBadges && !this.backdrop) {
+    if (this.model.showBadges) {
       for (const finding of this.model.findings) {
         // The lookalike finding is about the address, not one element.
         if (finding.status === 'open' && finding.detectorId !== 'lookalike') wanted.set(finding.id, finding);
@@ -414,7 +403,7 @@ export class Overlay {
   private syncLauncher(): void {
     const total = this.model.findings.length;
     const open = this.model.findings.filter((f) => f.status === 'open').length;
-    this.launcher.hidden = total === 0 || this.panelOpen || this.backdrop !== null;
+    this.launcher.hidden = total === 0 || this.panelOpen;
     this.launcherText.textContent = open > 0 ? S.findings(open) : S.noOpenFindings;
     this.launcher.setAttribute('aria-label', S.launcherLabel(PRODUCT_NAME, open));
     this.launcher.setAttribute('aria-expanded', String(this.panelOpen));
@@ -465,56 +454,46 @@ export class Overlay {
   }
 
   private syncBanner(): void {
-    const banner = this.model.banner;
-    const signature = banner ? JSON.stringify(banner) : '';
+    const model = this.model.banner;
+    const signature = model ? JSON.stringify(model) : '';
     if (signature === this.bannerSignature) return;
     this.bannerSignature = signature;
 
-    this.backdrop?.remove();
-    this.backdrop = null;
-    this.releasePage();
-    if (!banner) return;
+    const hadFocus = this.banner !== null && this.banner.contains(this.shadow.activeElement);
+    this.banner?.remove();
+    this.banner = null;
+    if (!model) {
+      // Focus was on a button that is gone now: put it somewhere sensible.
+      if (hadFocus && !this.launcher.hidden) this.launcher.focus();
+      return;
+    }
 
-    if (this.panelOpen) this.closePanel(false);
-    const leave = this.el('button', { class: 'btn btn-primary', type: 'button', 'data-action': 'leave' }, S.bannerLeave);
-    const stay = this.el('button', { class: 'btn', type: 'button', 'data-action': 'stay' }, S.bannerStay);
-    this.backdrop = this.el(
-      'div',
-      { class: 'backdrop' },
+    // Not a dialog: the page stays usable, focus is not moved and nothing is
+    // trapped. The text sits in a role="alert" so it is read out on arrival.
+    this.banner = this.el(
+      'section',
+      { class: 'banner', role: 'region', 'aria-label': S.bannerRegionLabel },
       this.el(
         'div',
-        {
-          class: 'banner',
-          role: 'alertdialog',
-          'aria-modal': 'true',
-          'aria-labelledby': 'banner-title',
-          'aria-describedby': 'banner-message',
-        },
-        this.el('h2', { class: 'banner-title', id: 'banner-title' }, this.icon(ICON_WARNING, 26), S.bannerTitle),
-        this.el('p', { class: 'banner-message', id: 'banner-message' }, banner.message),
-        this.el('p', { class: 'banner-host' }, banner.hostname),
-        this.el('p', { class: 'banner-note' }, S.bannerNote(PRODUCT_NAME)),
-        this.el('div', { class: 'banner-actions' }, leave, stay),
+        { class: 'banner-text', role: 'alert' },
+        this.el('h2', { class: 'banner-title' }, this.icon(ICON_WARNING, 22), S.bannerTitle),
+        this.el('p', { class: 'banner-message' }, model.message),
+      ),
+      this.el('p', { class: 'banner-host' }, model.hostname),
+      this.el('p', { class: 'banner-note' }, S.bannerNote(PRODUCT_NAME)),
+      this.el(
+        'div',
+        { class: 'banner-actions' },
+        this.el('button', { class: 'btn btn-primary', type: 'button', 'data-action': 'leave' }, S.bannerLeave),
+        this.el(
+          'button',
+          { class: 'btn', type: 'button', 'data-action': 'dismiss-banner', 'aria-label': S.bannerDismissLabel },
+          S.bannerDismiss,
+        ),
+        this.el('button', { class: 'btn', type: 'button', 'data-action': 'stay' }, S.bannerStay),
       ),
     );
-    this.root.append(this.backdrop);
-    this.blockPage();
-    // Focus starts on the safe choice.
-    leave.focus();
-  }
-
-  /** The banner is modal: the page behind it must not be reachable. */
-  private blockPage(): void {
-    const body = this.doc.body;
-    if (!body || this.bodyWasInert !== null) return;
-    this.bodyWasInert = body.inert;
-    body.inert = true;
-  }
-
-  private releasePage(): void {
-    const body = this.doc.body;
-    if (body && this.bodyWasInert !== null) body.inert = this.bodyWasInert;
-    this.bodyWasInert = null;
+    this.root.append(this.banner);
   }
 
   // --- positioning ---------------------------------------------------------

@@ -299,38 +299,35 @@ button {
   pointer-events: none;
 }
 
-/* ---- Lookalike-domain banner (the one blocking element) ------------------ */
+/* ---- Lookalike-domain banner: a warning that never blocks the page ------- */
 
-.backdrop {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  overflow: auto;
-  background: rgba(16, 24, 40, 0.82);
-  pointer-events: auto;
-}
 .banner {
-  width: min(540px, 100%);
-  padding: 22px;
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 16px 18px;
   border: 2px solid var(--sev-high);
   border-radius: 14px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  pointer-events: auto;
 }
 .banner-title {
   margin: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.3;
 }
 .banner-title svg { flex: none; color: var(--sev-high); }
-.banner-message { margin: 12px 0 0; font-size: 16px; }
+.banner-message { margin: 8px 0 0; font-size: 15px; }
 .banner-host {
   margin: 12px 0 0;
   padding: 8px 10px;
@@ -342,12 +339,12 @@ button {
 }
 .banner-note { margin: 12px 0 0; color: var(--text-muted); font-size: 13px; }
 .banner-actions {
-  margin-top: 18px;
+  margin-top: 14px;
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
 }
-.banner .btn { min-height: 40px; padding: 8px 16px; font-size: 15px; }
+.banner .btn { min-height: 36px; padding: 6px 14px; }
 
 /* ---- Motion: only when the user has not asked for less ------------------- */
 
@@ -380,6 +377,5 @@ button {
     box-shadow: none;
   }
   .spotlight { border-color: Highlight; outline: none; box-shadow: none; }
-  .backdrop { background: Canvas; }
 }
 `;

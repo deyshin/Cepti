@@ -46,8 +46,12 @@ export const STRINGS = {
 
   // Lookalike-domain banner.
   bannerTitle: 'This may be a fake website',
+  bannerRegionLabel: 'Web address warning',
   bannerLeave: 'Leave this page',
-  bannerStay: 'Stay on this page',
+  bannerDismiss: 'Dismiss',
+  bannerDismissLabel: 'Dismiss this warning',
+  bannerStay: 'Do not warn me on this site',
+  saidBannerDismissed: 'Warning closed. It is still in the list of findings.',
   bannerNote: (product: string) => `${product} checked the address on your device. Nothing was sent anywhere.`,
 
   // Toolbar popup.
@@ -75,8 +79,8 @@ export const STRINGS = {
   optionsPausedHeading: 'Paused sites',
   optionsPausedHelp: 'Nothing is checked or changed on these sites. Pause a site from the toolbar button while you are on it.',
   optionsPausedEmpty: 'No sites are paused.',
-  optionsTrustedHeading: 'Sites you chose to stay on',
-  optionsTrustedHelp: 'You were warned that these addresses look like a well-known site, and chose to stay. Remove one to be warned again.',
+  optionsTrustedHeading: 'Sites you asked not to be warned about',
+  optionsTrustedHelp: 'You were warned that these addresses look like a well-known site, and asked not to be warned again. Remove one to bring the warning back.',
   optionsTrustedEmpty: 'None.',
   optionsRemove: 'Remove',
   optionsRemoveLabel: (host: string) => `Remove ${host}`,
@@ -86,7 +90,7 @@ export const STRINGS = {
   optionsPrivacy: (product: string) => [
     `${product} works fully on your device. It makes no network requests, and has no analytics, no telemetry and no account.`,
     'It never reads what you type, and it never touches password fields.',
-    'It stores three things, in this browser only: your settings; the sites you paused or chose to stay on; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
+    'It stores three things, in this browser only: your settings; the sites you paused or asked not to be warned about; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
   ],
   optionsTimerCount: (count: number) =>
     count === 0

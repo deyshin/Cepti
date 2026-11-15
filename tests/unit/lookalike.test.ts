@@ -236,49 +236,52 @@ describe('lookalike banner', () => {
     return { controller, calls, root };
   }
 
-  it('blocks the page with a modal warning and puts focus on "Leave this page"', async () => {
-    const page = await loadFixture('lookalike');
-    const { root } = start(page.doc, 'paypa1.com');
+  const banner = (root: ShadowRoot | null) => root!.querySelector<HTMLElement>('.banner');
 
-    const dialog = root!.querySelector<HTMLElement>('[role="alertdialog"]')!;
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(root!.getElementById(dialog.getAttribute('aria-labelledby')!)!.textContent).toBe('This may be a fake website');
-    expect(root!.getElementById(dialog.getAttribute('aria-describedby')!)!.textContent).toBe(
+  it('shows a warning that does not block the page or take focus', async () => {
+    const page = await loadFixture('lookalike');
+    const { root, calls } = start(page.doc, 'paypa1.com');
+
+    const region = banner(root)!;
+    expect(region.getAttribute('role')).toBe('region');
+    expect(region.getAttribute('aria-label')).toBe('Web address warning');
+    expect(region.hasAttribute('aria-modal')).toBe(false);
+    // The words are announced on arrival.
+    const alert = region.querySelector('[role="alert"]')!;
+    expect(alert.querySelector('h2')!.textContent).toBe('This may be a fake website');
+    expect(alert.querySelector('.banner-message')!.textContent).toBe(
       'This address is paypa1.com. It looks like paypal.com, but it is not the same site.',
     );
-    expect(dialog.querySelector('.banner-host')!.textContent).toBe('paypa1.com');
+    expect(region.querySelector('.banner-host')!.textContent).toBe('paypa1.com');
 
-    // The page behind is inert: not clickable, not focusable, hidden from assistive tech.
-    expect(page.doc.body.inert).toBe(true);
-    const leave = root!.querySelector<HTMLButtonElement>('[data-action="leave"]')!;
-    expect(root!.activeElement).toBe(leave);
-    // The backdrop covers the whole viewport.
-    const backdrop = root!.querySelector('.backdrop')!.getBoundingClientRect();
-    expect(backdrop.width).toBe(page.doc.defaultView!.innerWidth);
-    expect(backdrop.height).toBe(page.doc.defaultView!.innerHeight);
-    // No launcher or badges compete with it.
-    expect(root!.querySelector<HTMLElement>('.launcher')!.hidden).toBe(true);
+    // The page stays usable: not inert, focus not moved, no full-screen cover.
+    expect(page.doc.body.inert).toBe(false);
+    expect(root!.activeElement).toBeNull();
+    const rect = region.getBoundingClientRect();
+    expect(rect.height).toBeLessThan(page.doc.defaultView!.innerHeight / 2);
+    expect(root!.querySelector('.backdrop')).toBeNull();
+    // The finding is counted and listed like any other.
+    expect(root!.querySelector<HTMLElement>('.launcher')!.hidden).toBe(false);
+    expect(calls.counts.at(-1)).toBe(1);
+    // Every button is big enough to hit.
+    for (const button of Array.from(region.querySelectorAll('button'))) {
+      const box = button.getBoundingClientRect();
+      expect(box.width).toBeGreaterThanOrEqual(24);
+      expect(box.height).toBeGreaterThanOrEqual(24);
+    }
   });
 
-  it('keeps Tab inside the banner', async () => {
+  it('does not trap Tab', async () => {
     const page = await loadFixture('lookalike');
     const { root } = start(page.doc, 'paypa1.com');
-    const leave = root!.querySelector<HTMLButtonElement>('[data-action="leave"]')!;
-    const stay = root!.querySelector<HTMLButtonElement>('[data-action="stay"]')!;
+    const buttons = Array.from(banner(root)!.querySelectorAll('button'));
     const view = page.doc.defaultView as Window & typeof globalThis;
-    const tab = (target: Element, shiftKey = false) => {
+    for (const [button, shiftKey] of [[buttons.at(-1)!, false], [buttons[0]!, true]] as const) {
+      button.focus();
       const event = new view.KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, composed: true, cancelable: true });
-      target.dispatchEvent(event);
-      return event.defaultPrevented;
-    };
-
-    stay.focus();
-    expect(tab(stay)).toBe(true); // wraps forward to the first button
-    expect(root!.activeElement).toBe(leave);
-    expect(tab(leave, true)).toBe(true); // and backward to the last
-    expect(root!.activeElement).toBe(stay);
-    leave.focus();
-    expect(tab(leave)).toBe(false); // moving within the banner is left to the browser
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
   });
 
   it('"Leave this page" asks the browser to leave', async () => {
@@ -288,38 +291,63 @@ describe('lookalike banner', () => {
     expect(calls.leave).toBe(1);
   });
 
-  it('"Stay on this page" unblocks the page and remembers the choice', async () => {
+  it('"Dismiss" closes the warning for this page load and keeps the finding open', async () => {
     const page = await loadFixture('lookalike');
     const { root, calls, controller } = start(page.doc, 'paypa1.com');
-    root!.querySelector<HTMLButtonElement>('[data-action="stay"]')!.click();
+    root!.querySelector<HTMLButtonElement>('[data-action="dismiss-banner"]')!.click();
 
-    expect(root!.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(page.doc.body.inert).toBe(false);
-    expect(calls.trusted).toEqual(['paypa1.com']);
-    expect(controller.getState().findings.map((f) => f.status)).toEqual(['dismissed']);
-    expect(calls.counts.at(-1)).toBe(0);
+    expect(banner(root)).toBeNull();
+    expect(calls.trusted).toEqual([]);
+    expect(controller.getState().findings.map((f) => f.status)).toEqual(['open']);
+    expect(calls.counts.at(-1)).toBe(1);
+    expect(root!.querySelector('[role="status"]')!.textContent).toContain('Warning closed');
 
     // It does not come back while the page changes.
     page.doc.body.append(page.doc.createElement('p'));
     controller.runNow();
-    expect(root!.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(banner(root)).toBeNull();
   });
 
-  it('does not block a site the user already chose to stay on', async () => {
+  it('Escape closes the warning when focus is inside it', async () => {
+    const page = await loadFixture('lookalike');
+    const { root } = start(page.doc, 'paypa1.com');
+    const view = page.doc.defaultView as Window & typeof globalThis;
+    const leave = root!.querySelector<HTMLButtonElement>('[data-action="leave"]')!;
+    leave.focus();
+    leave.dispatchEvent(new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    expect(banner(root)).toBeNull();
+    // Focus lands on the launcher, not nowhere.
+    expect(root!.activeElement).toBe(root!.querySelector('.launcher'));
+  });
+
+  it('"Do not warn me on this site" hides the finding and remembers the choice', async () => {
+    const page = await loadFixture('lookalike');
+    const { root, calls, controller } = start(page.doc, 'paypa1.com');
+    root!.querySelector<HTMLButtonElement>('[data-action="stay"]')!.click();
+
+    expect(banner(root)).toBeNull();
+    expect(calls.trusted).toEqual(['paypa1.com']);
+    expect(controller.getState().findings.map((f) => f.status)).toEqual(['dismissed']);
+    expect(calls.counts.at(-1)).toBe(0);
+
+    page.doc.body.append(page.doc.createElement('p'));
+    controller.runNow();
+    expect(banner(root)).toBeNull();
+  });
+
+  it('shows no warning on a site the user asked not to be warned about', async () => {
     const page = await loadFixture('lookalike');
     const trusted = withHost(defaultSettings(), 'trustedLookalikes', 'paypa1.com', true);
     const { controller, calls } = start(page.doc, 'paypa1.com', trusted);
-    expect(page.doc.body.inert).toBe(false);
-    expect(page.doc.querySelector(OVERLAY_TAG)?.shadowRoot?.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(page.doc.querySelector(OVERLAY_TAG)?.shadowRoot?.querySelector('.banner')).toBeNull();
     expect(controller.getState().findings.map((f) => f.status)).toEqual(['dismissed']);
     expect(calls.counts).toEqual([0]);
   });
 
-  it('lists a near miss without blocking the page', async () => {
+  it('lists a near miss without a banner', async () => {
     const page = await loadFixture('lookalike');
     const { root, controller } = start(page.doc, 'paypall.com');
-    expect(root!.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(page.doc.body.inert).toBe(false);
+    expect(root!.querySelector('.banner')).toBeNull();
     expect(controller.getState().findings).toHaveLength(1);
 
     const launcher = root!.querySelector<HTMLButtonElement>('.launcher')!;
@@ -333,14 +361,14 @@ describe('lookalike banner', () => {
     expect(item.querySelector('[data-action="show"]')).toBeNull();
   });
 
-  it('unblocks the page when stopped or when the detector is switched off', async () => {
+  it('removes the warning when the detector is switched off', async () => {
     const page = await loadFixture('lookalike');
-    const { controller } = start(page.doc, 'paypa1.com');
-    expect(page.doc.body.inert).toBe(true);
+    const { controller, root } = start(page.doc, 'paypa1.com');
+    expect(root!.querySelector('.banner')).not.toBeNull();
     const off = defaultSettings();
     off.detectors.lookalike = false;
     controller.setSettings(off);
-    await vi.waitFor(() => expect(page.doc.body.inert).toBe(false));
+    await vi.waitFor(() => expect(root!.querySelector('.banner')).toBeNull());
   });
 
   it('does nothing on an honest address', async () => {

@@ -8,7 +8,7 @@
     "homograph": "This address uses look-alike letters to copy {brand}. It is not the same site.",
     "near": "This address is {host}. It is very close to {brand}, so check you are in the right place."
   },
-  "blockOn": ["homograph", "confusable"],
+  "bannerOn": ["homograph", "confusable"],
   "multiPartSuffixes": [
     "co.uk", "org.uk", "ac.uk", "gov.uk", "me.uk",
     "com.au", "net.au", "org.au",

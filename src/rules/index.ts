@@ -168,8 +168,8 @@ export interface LookalikeBrand {
 }
 
 export interface LookalikeRules extends DetectorMeta {
-  /** Kinds that raise the blocking banner. Others are listed without blocking. */
-  blockOn: LookalikeKind[];
+  /** Kinds that raise the warning banner. Others are only listed. */
+  bannerOn: LookalikeKind[];
   /** Well-known domains. Pages on these are never flagged. */
   topDomains: Set<string>;
   /** One entry per well-known name, prepared for comparison. */
@@ -527,9 +527,9 @@ function compileLookalike(raw: unknown, topDomains: string[]): LookalikeRules {
 
   return {
     ...readMeta(r, 'lookalike'),
-    blockOn: r.strList('blockOn', { allowEmpty: true }).map((kind, index) => {
+    bannerOn: r.strList('bannerOn', { allowEmpty: true }).map((kind, index) => {
       if (!LOOKALIKE_KINDS.includes(kind as LookalikeKind)) {
-        r.fail(`blockOn[${index}]`, `must be one of: ${LOOKALIKE_KINDS.join(', ')}`);
+        r.fail(`bannerOn[${index}]`, `must be one of: ${LOOKALIKE_KINDS.join(', ')}`);
       }
       return kind as LookalikeKind;
     }),
