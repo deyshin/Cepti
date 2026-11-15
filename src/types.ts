@@ -10,6 +10,8 @@ export const DETECTOR_IDS = [
   'ad-label',
   'reopen',
   'autoplay',
+  'endless',
+  'badge',
   'lookalike',
 ] as const;
 

@@ -1,0 +1,19 @@
+{
+  "id": "endless",
+  "title": "Page with no end",
+  "summary": "Feeds that keep adding more as you scroll, so you never reach the bottom.",
+  "severity": "low",
+  "explanations": {
+    "default": "This page keeps adding more each time you get near the bottom, so it never ends. You decide when to stop, not the page."
+  },
+  "minLoads": 3,
+  "minGrowthPx": 200,
+  "nearBottomPx": 1600,
+  "minItems": 5,
+  "moreControlSelector": "button, a, [role=\"button\"]",
+  "morePatterns": [
+    "\\b(load|show|see|view|read) (more|older|earlier|next)\\b",
+    "\\b(more|older|earlier|next) (posts|results|items|stories|articles|comments|page)\\b",
+    "^(more|next|older)$"
+  ]
+}

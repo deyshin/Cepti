@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrollr — Fixture: a page with no end</title>
+<!--
+  Test specimen.
+   #feed  a list that gets four more posts every time its end comes near
+  The footer below it (#foot) can never be reached.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #f1f5f9; color: #0f172a; }
+  header { position: sticky; top: 0; padding: 14px 24px; background: #7c3aed; color: #fff; font-size: 24px; font-weight: 800; }
+  #feed { max-width: 600px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  .post { height: 220px; padding: 16px; border-radius: 14px; background: #fff; }
+  footer { padding: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<header>Scrollr</header>
+<div id="feed">
+  <article class="post">Post 1</article><article class="post">Post 2</article><article class="post">Post 3</article>
+  <article class="post">Post 4</article><article class="post">Post 5</article><article class="post">Post 6</article>
+  <p id="mark">Loading more…</p>
+</div>
+<footer id="foot"><a href="#">Log out</a> · <a href="#">Settings</a></footer>
+<script>
+  let n = 6;
+  const mark = document.getElementById('mark');
+  new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    for (let i = 0; i < 4; i++) {
+      const post = document.createElement('article');
+      post.className = 'post';
+      post.textContent = 'Suggested post ' + (++n);
+      mark.before(post);
+    }
+  }, { rootMargin: '300px' }).observe(mark);
+</script>
+</body>
+</html>

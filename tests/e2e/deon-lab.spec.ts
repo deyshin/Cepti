@@ -44,7 +44,7 @@ const manifest: Manifest = readManifest(DIST) ?? { specimens: [], controls: [] }
 
 /** Specimens whose trick only shows over time. Each gets its own test below. */
 // Specimens that one look cannot prove: they need a second visit, a wait, or a click.
-const NEEDS_TIME = new Set(['countdown-reset', 'countdown-loop', 'popup-return']);
+const NEEDS_TIME = new Set(['countdown-reset', 'countdown-loop', 'popup-return', 'endless-feed', 'badge-refill']);
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -186,6 +186,42 @@ test.describe('Deon Bench', () => {
 
     await page.getByRole('button', { name: 'No thanks' }).click();
     await expect.poll(() => reported(background), { timeout: 30_000 }).toEqual(targetsOf('popup-return'));
+  });
+
+  test('specimen endless-feed: proven only after scrolling to the end a few times', async ({ page, background }) => {
+    test.setTimeout(90_000);
+    const specimen = manifest.specimens.find((s) => s.id === 'endless-feed');
+    test.skip(!specimen, 'not in this manifest');
+    await page.goto(origin + specimen!.url);
+    await page.waitForTimeout(3000);
+    expect(await reported(background)).toEqual([]);
+
+    await expect
+      .poll(
+        async () => {
+          await page.mouse.wheel(0, 4000);
+          await page.waitForTimeout(1500);
+          return reported(background);
+        },
+        { timeout: 60_000 },
+      )
+      .toEqual(targetsOf('endless-feed'));
+  });
+
+  test('specimen badge-refill: proven only after the count is cleared and returns', async ({ page, background }) => {
+    test.setTimeout(60_000);
+    const specimen = manifest.specimens.find((s) => s.id === 'badge-refill');
+    test.skip(!specimen, 'not in this manifest');
+    await page.goto(origin + specimen!.url);
+    await page.waitForTimeout(2500);
+    expect(await reported(background)).toEqual([]);
+
+    await page.getByRole('button', { name: /Messages/ }).click();
+    await page.getByRole('button', { name: /Alerts/ }).click();
+    await expect.poll(() => reported(background), { timeout: 30_000 }).toEqual(targetsOf('badge-refill'));
+    // The count that stays cleared is never reported.
+    await page.waitForTimeout(3000);
+    expect(await reported(background)).toEqual(targetsOf('badge-refill'));
   });
 
   test('specimen scarcity: raises the two claims whose numbers jump around', async ({ page, background }) => {

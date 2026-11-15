@@ -155,3 +155,93 @@ describe('autoplay detector', () => {
     expect(secondsLeft(text, rules.autoplay)).toBeNull();
   });
 });
+
+describe('endless page detector', () => {
+  it('flags the feed after it has grown three times under the visitor', async () => {
+    const { createEndlessDetector } = await import('@/detectors/endless');
+    const page = await loadFixture('endless');
+    const view = page.doc.defaultView!;
+    const detector = createEndlessDetector(rules.endless, new DefaultDetectorEnv());
+    expect(detector.detect(page.doc)).toEqual([]);
+    let findings = detector.detect(page.doc);
+    for (let round = 0; round < 6 && findings.length === 0; round++) {
+      view.scrollTo(0, page.doc.documentElement.scrollHeight);
+      await wait(350);
+      findings = detector.detect(page.doc);
+    }
+    expect(selectors(findings)).toEqual(['#feed']);
+    expect(findings[0]!.fix).toBeUndefined();
+  });
+
+  it('says nothing about a page that is not scrolled, or that only grows once', async () => {
+    const { createEndlessDetector } = await import('@/detectors/endless');
+    const page = await loadFixture('endless');
+    const detector = createEndlessDetector(rules.endless, new DefaultDetectorEnv());
+    for (let round = 0; round < 4; round++) {
+      expect(detector.detect(page.doc)).toEqual([]);
+      await wait(200);
+    }
+    page.doc.defaultView!.scrollTo(0, page.doc.documentElement.scrollHeight);
+    await wait(350);
+    expect(detector.detect(page.doc)).toEqual([]);
+  });
+
+  it('says nothing when the visitor asked for more', async () => {
+    const { createEndlessDetector } = await import('@/detectors/endless');
+    const page = await loadFixture('endless');
+    const view = page.doc.defaultView!;
+    const env = new DefaultDetectorEnv();
+    const more = page.doc.createElement('button');
+    more.textContent = 'Load more posts';
+    page.doc.body.append(more);
+    env.markTouched(more);
+    const detector = createEndlessDetector(rules.endless, env);
+    for (let round = 0; round < 6; round++) {
+      view.scrollTo(0, page.doc.documentElement.scrollHeight);
+      await wait(300);
+      expect(detector.detect(page.doc)).toEqual([]);
+    }
+  });
+});
+
+describe('refilling count detector', () => {
+  async function setup() {
+    const { createBadgeDetector } = await import('@/detectors/badge');
+    const page = await loadFixture('badge');
+    const env = new DefaultDetectorEnv();
+    return { page, env, detector: createBadgeDetector(rules.badge, env) };
+  }
+  const open = (page: { doc: Document }, env: DefaultDetectorEnv, id: string) => {
+    const button = page.doc.querySelector<HTMLElement>(id)!;
+    env.markTouched(button);
+    button.click();
+  };
+
+  it('flags a count that comes back after the visitor cleared it', async () => {
+    const { page, env, detector } = await setup();
+    expect(detector.detect(page.doc)).toEqual([]);
+    open(page, env, '#bell');
+    expect(detector.detect(page.doc)).toEqual([]);
+    await wait(1500);
+    expect(selectors(detector.detect(page.doc))).toEqual(['#bell']);
+  });
+
+  it('says nothing about a count that stays cleared, or that nobody opened', async () => {
+    const { page, env, detector } = await setup();
+    detector.detect(page.doc);
+    open(page, env, '#inbox');
+    detector.detect(page.doc);
+    await wait(1500);
+    expect(detector.detect(page.doc)).toEqual([]);
+  });
+
+  it('says nothing when the page hides and re-shows a count by itself', async () => {
+    const { page, detector } = await setup();
+    const dot = page.doc.querySelector<HTMLElement>('#cart .dot')!;
+    detector.detect(page.doc);
+    dot.hidden = true;
+    detector.detect(page.doc);
+    dot.hidden = false;
+    expect(detector.detect(page.doc)).toEqual([]);
+  });
+});

@@ -14,10 +14,12 @@ import { RuleReader } from './schema';
 
 import adLabelJson from './ad-label.json';
 import autoplayJson from './autoplay.json';
+import badgeJson from './badge.json';
 import choiceJson from './choice.json';
 import confirmshamingJson from './confirmshaming.json';
 import consentJson from './consent.json';
 import countdownJson from './countdown.json';
+import endlessJson from './endless.json';
 import engineJson from './engine.json';
 import lookalikeJson from './lookalike.json';
 import precheckedJson from './prechecked.json';
@@ -185,6 +187,28 @@ export interface AutoplayRules extends DetectorMeta {
   maxAncestorDepth: number;
 }
 
+export interface EndlessRules extends DetectorMeta {
+  /** How many times the page must grow under the visitor before it is flagged. */
+  minLoads: number;
+  minGrowthPx: number;
+  /** Growth only counts if the visitor was this close to the old bottom. */
+  nearBottomPx: number;
+  /** The list that grows must have at least this many items. */
+  minItems: number;
+  moreControlSelector: string;
+  /** Captions of "load more" controls. If the visitor used one, they asked for more. */
+  morePatterns: RegExp[];
+}
+
+export interface BadgeRules extends DetectorMeta {
+  /** Tested against a text node: a bare count such as "3" or "9+". */
+  countPattern: RegExp;
+  controlSelector: string;
+  /** A count in a box bigger than this is a number, not a badge. */
+  maxBadgePx: number;
+  withinSeconds: number;
+}
+
 export interface ChoiceRules extends DetectorMeta {
   fix: { label: string };
   choiceSelector: string;
@@ -278,6 +302,8 @@ export interface Rules {
   adLabel: AdLabelRules;
   reopen: ReopenRules;
   autoplay: AutoplayRules;
+  endless: EndlessRules;
+  badge: BadgeRules;
   lookalike: LookalikeRules;
   /** The bundled list of well-known domains, as written in top-domains.json. */
   topDomains: string[];
@@ -299,6 +325,8 @@ const BUNDLED: RawRules = {
   adLabel: adLabelJson,
   reopen: reopenJson,
   autoplay: autoplayJson,
+  endless: endlessJson,
+  badge: badgeJson,
   lookalike: lookalikeJson,
   topDomains: topDomainsJson,
 };
@@ -334,6 +362,8 @@ export function compileRules(raw: RawRules): Rules {
     adLabel: compileAdLabel(raw.adLabel),
     reopen: compileReopen(raw.reopen),
     autoplay: compileAutoplay(raw.autoplay),
+    endless: compileEndless(raw.endless),
+    badge: compileBadge(raw.badge),
   };
 }
 
@@ -350,6 +380,8 @@ export function detectorMetas(rules: Rules): DetectorMeta[] {
     'ad-label': rules.adLabel,
     reopen: rules.reopen,
     autoplay: rules.autoplay,
+    endless: rules.endless,
+    badge: rules.badge,
     lookalike: rules.lookalike,
   };
   return DETECTOR_IDS.map((id) => byId[id]);
@@ -627,6 +659,30 @@ function compileAutoplay(raw: unknown): AutoplayRules {
     maxSeconds: r.num('maxSeconds', { min: 1, max: 3600 }),
     maxTextLength: r.num('maxTextLength', { min: 10, max: 2000 }),
     maxAncestorDepth: r.num('maxAncestorDepth', { min: 0, max: 8 }),
+  };
+}
+
+function compileEndless(raw: unknown): EndlessRules {
+  const r = new RuleReader('endless.json', raw);
+  return {
+    ...readMeta(r, 'endless'),
+    minLoads: r.num('minLoads', { min: 2, max: 50 }),
+    minGrowthPx: r.num('minGrowthPx', { min: 20, max: 10_000 }),
+    nearBottomPx: r.num('nearBottomPx', { min: 0, max: 20_000 }),
+    minItems: r.num('minItems', { min: 2, max: 1000 }),
+    moreControlSelector: r.selector('moreControlSelector'),
+    morePatterns: r.regexList('morePatterns'),
+  };
+}
+
+function compileBadge(raw: unknown): BadgeRules {
+  const r = new RuleReader('badge.json', raw);
+  return {
+    ...readMeta(r, 'badge'),
+    countPattern: r.regex('countPattern'),
+    controlSelector: r.selector('controlSelector'),
+    maxBadgePx: r.num('maxBadgePx', { min: 8, max: 200 }),
+    withinSeconds: r.num('withinSeconds', { min: 1, max: 3600 }),
   };
 }
 

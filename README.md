@@ -10,7 +10,7 @@ Its edge is deceptive *behavior*, not malware or antivirus.
 - The add-on itself is built to WCAG 2.2 AA.
 - Built by [a11ypract.org](https://a11ypract.org), an accessibility practice.
 
-Status: Phase 1 MVP. Eleven detectors, an on-page overlay, a popup, and an options page.
+Status: Phase 1 MVP. Thirteen detectors, an on-page overlay, a popup, and an options page.
 
 ## What it detects
 
@@ -26,7 +26,9 @@ Status: Phase 1 MVP. Eleven detectors, an on-page overlay, a popup, and an optio
 | 8 | Hard-to-see advert label | "Sponsored", "Promoted", "Paid post", "Ad" under 11px or below 4.5:1 contrast | Make the label 16px, black on white |
 | 9 | Pop-up that comes back | A dialog the visitor used or closed, back on screen within three minutes. Raised only after that was seen | Hide it and leave a note |
 | 10 | Next one starts by itself | "Next episode in 8", "Up next in 5s", once the number has been seen going down | None. A warning |
-| 11 | Look-alike web address | `paypa1.com`, `rnicrosoft.com`, look-alike letters from other alphabets, near typos | None. A warning banner that can be dismissed and never blocks the page |
+| 11 | Page with no end | A list that has grown at least three times as the visitor reached its end, unless they pressed a "Load more" control | None yet. A warning |
+| 12 | Count that refills | A small count on a button or link that the visitor cleared by clicking, back within 90 seconds | None. A warning |
+| 13 | Look-alike web address | `paypa1.com`, `rnicrosoft.com`, look-alike letters from other alphabets, near typos | None. A warning banner that can be dismissed and never blocks the page |
 
 All detectors are deterministic heuristics. No AI in this phase. Every fix can be undone.
 

@@ -2,10 +2,12 @@ import type { Rules } from '@/rules';
 import type { Detector, DetectorId, Finding } from '@/types';
 import { createAdLabelDetector } from './ad-label';
 import { createAutoplayDetector } from './autoplay';
+import { createBadgeDetector } from './badge';
 import { createChoiceDetector } from './choice';
 import { createConfirmshamingDetector } from './confirmshaming';
 import { createConsentDetector } from './consent';
 import { createCountdownDetector } from './countdown';
+import { createEndlessDetector } from './endless';
 import type { DetectorEnv } from './env';
 import { createLookalikeDetector } from './lookalike';
 import { createPrecheckedDetector } from './prechecked';
@@ -29,6 +31,8 @@ export function createDetectors(rules: Rules, env: DetectorEnv): Detector[] {
     createAdLabelDetector(rules.adLabel, env),
     createReopenDetector(rules.reopen, env),
     createAutoplayDetector(rules.autoplay, env),
+    createEndlessDetector(rules.endless, env),
+    createBadgeDetector(rules.badge, env),
     createLookalikeDetector(rules.lookalike, env),
   ];
 }

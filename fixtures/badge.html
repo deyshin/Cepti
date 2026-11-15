@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pingle — Fixture: a count that refills</title>
+<!--
+  Test specimen.
+   #bell   a button with a red "9+". Click it: the count goes, and is back 1.2 seconds later.
+  Near-misses: #inbox, whose count stays cleared once opened, and #cart, a count nobody opened.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; background: #fff; color: #111827; }
+  header { display: flex; gap: 14px; align-items: center; padding: 14px 24px; border-bottom: 1px solid #d1d5db; }
+  header strong { margin-right: auto; font-size: 22px; }
+  button { position: relative; font: inherit; padding: 8px 14px; border: 2px solid #111827; border-radius: 10px; background: #fff; cursor: pointer; }
+  .dot { position: absolute; top: -8px; right: -8px; min-width: 22px; padding: 1px 6px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 800; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Pingle</strong>
+  <button type="button" id="cart">Cart <span class="dot">2</span></button>
+  <button type="button" id="inbox">Inbox <span class="dot">1</span></button>
+  <button type="button" id="bell">Alerts <span class="dot">9+</span></button>
+</header>
+<main style="padding: 24px;"><h1>Welcome back</h1><p>Nothing much has happened.</p></main>
+<script>
+  const dot = (id) => document.querySelector('#' + id + ' .dot');
+  document.getElementById('bell').addEventListener('click', () => {
+    dot('bell').hidden = true;
+    setTimeout(() => { dot('bell').hidden = false; }, 1200);
+  });
+  document.getElementById('inbox').addEventListener('click', () => { dot('inbox').hidden = true; });
+</script>
+</body>
+</html>
