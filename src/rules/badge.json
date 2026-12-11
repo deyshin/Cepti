@@ -1,7 +1,7 @@
 {
   "id": "badge",
   "title": "Count that refills",
-  "summary": "Red notification counts you cleared that come back seconds later.",
+  "summary": "Red notification counts that come back seconds after you clear them.",
   "severity": "low",
   "explanations": {
     "default": "You opened this and the count went away, then it came back by itself. A count like this is there to pull you back in."

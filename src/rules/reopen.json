@@ -1,7 +1,7 @@
 {
   "id": "reopen",
   "title": "Pop-up that comes back",
-  "summary": "Boxes you closed that open again shortly after.",
+  "summary": "Boxes that open again shortly after you close them.",
   "severity": "medium",
   "explanations": {
     "default": "You closed this box and it came back. A choice you already made should not be asked again and again."
