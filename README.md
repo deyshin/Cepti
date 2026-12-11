@@ -6,11 +6,14 @@ on the pages you visit, explains each one in plain language, and offers a one-cl
 Its edge is deceptive *behavior*, not malware or antivirus.
 
 - Manifest V3. Chrome first, Firefox later.
-- Works fully on your device. No network calls, no account, no telemetry.
+- Checks pages fully on your device. No account, no telemetry. The only thing it ever sends
+  is a help request you write and send yourself (Chrome only, see below).
 - The add-on itself is built to WCAG 2.2 AA.
 - Built by [a11ypract.org](https://a11ypract.org), an accessibility practice.
 
 Status: Phase 1 MVP. Thirteen detectors, an on-page overlay, a popup, and an options page.
+In Chrome, also "Show us where it hurts": a help request to the practice, with an optional
+recording or picture of the page.
 
 ## What it detects
 
@@ -60,7 +63,8 @@ For development with live reload, use `npm run dev` instead of `npm run build`.
 
 **Using it.** Flagged elements get a numbered badge. The button in the bottom-right corner
 opens the list of findings. So does the toolbar button, and `Alt+Shift+F`. Everything
-works from the keyboard; `Escape` closes the list.
+works from the keyboard; `Escape` closes the list. `Alt+Shift+S` stops a recording for a
+help request.
 
 ## Run the tests
 
@@ -85,8 +89,9 @@ npm run test:e2e
 ```
 
 Builds the extension, loads it unpacked into Chromium, and drives it end to end on the
-fixtures: every detector, the popup, the options page, keyboard-only use, and the privacy
-guarantees. Add `HEADED=1` to watch.
+fixtures: every detector, the popup, the options page, keyboard-only use, the privacy
+guarantees, and a help request from start to finish (a real recording of a real tab, sent to
+a stand-in for the practice's website). Add `HEADED=1` to watch.
 
 ```bash
 npm run check
@@ -117,23 +122,35 @@ DEON_DIST=../deon/dist npm run test:e2e
 
 These are hard constraints, not goals. Tests fail if they are broken.
 
-- **Everything runs on your device.** The built extension contains no network API
-  (`fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, …) and refers to no outside address.
+- **Checking runs on your device.** Nothing is sent while you browse. The only network code
+  in the built extension is the help page's script (`src/help/client.ts`), and it sends only
+  when the requester presses Send request: to the practice's intake API, and a recording to
+  the one-time upload address that API hands out, which must be on a host listed in
+  `src/rules/help.json`. No cookies, no referrer. Everything else (content
+  scripts, background worker, popup, options page, recorder) has no network API (`fetch`,
+  `XMLHttpRequest`, `WebSocket`, `sendBeacon`, …), and the only outside addresses in the
+  package are the practice's. The Firefox and Safari builds have no network code at all.
 - **No analytics, no telemetry, no account.**
-- **It never reads what you type and never touches password fields.** Detectors read page
-  text and author-written captions only. Text fields, text areas and editable regions are skipped.
-- **It asks for two permissions: `storage`, and `activeTab`** (to take a picture of a tab for
-  a report, only when you ask for one and only after you pressed its toolbar button there). Its content script runs on web pages (http and
-  https), which is how it can see what is on a page and fix it; the browser describes that
-  at install as access to the sites you visit. It does not ask for your browsing history,
-  your tabs, or anything else.
-- **It stores four things, in `chrome.storage.local` on this browser only:**
+- **It never reads what you type into websites and never touches password fields.**
+  Detectors read page text and author-written captions only. Text fields, text areas and
+  editable regions are skipped. The field blur is a style; it reads nothing.
+- **Permissions.** `storage`, and `activeTab` (to take a picture of a tab for a report, only
+  when you ask for one and only after you pressed its toolbar button there). In Chrome, also
+  `tabCapture` and `offscreen`: to record or picture a tab for a help request, again only a tab
+  where you pressed the toolbar button, and only while you ask. Its content scripts run on web
+  pages (http and https), which is how it can see what is on a page and fix it; the browser
+  describes that at install as access to the sites you visit. It does not ask for your
+  browsing history, your tabs, or anything else.
+- **It stores these things, in `chrome.storage.local` on this browser only:**
   1. your settings;
   2. sites you paused, and sites where you asked not to see the look-alike warning again;
   3. for pages with sale timers: a short hash that stands for the page and timer, the
      seconds shown, and when. That is how a timer that starts over is spotted. Records
      expire after 24 hours and can be deleted from the options page.
-  4. reports you chose to save with "Report this page", until you delete them.
+  4. reports you chose to save with "Report this page", until you delete them;
+  5. while a tab is recorded for a help request: which tab, which help page, and when it
+     started. Gone when the recording stops. The recording itself is never stored: it stays
+     in memory until it is sent or deleted.
 - **No remote code.** Detector rules ship as local JSON.
 
 The same statement is on the options page.
@@ -147,16 +164,24 @@ src/
   rules/*.json             every tunable; rules/index.ts validates and compiles them
   detectors/               one file per detector, plus the registry
   fixes/                   applies and undoes fixes
-  overlay/                 shadow-DOM badges, side panel, look-alike banner
+  overlay/                 shadow-DOM badges, side panel, look-alike banner, recording bar
   content/controller.ts    runs detectors, reconciles findings, drives the overlay
+  report/                  "Report this page": redaction, snapshot, report file
+  capture/                 recording: field blur, tab stream, VP8 encoder, WebM writer, trim
+  help/                    "Show us where it hurts": help page, form rules, sending, and
+                           the background worker's part (control.ts)
   lib/                     dom, color, selector, text, hostname, punycode, settings, messages
-  ui/                      shared pieces of the popup and options page
+  ui/                      shared pieces of the popup, options and help pages
   entrypoints/
     content/               content script (glue between the controller and the extension)
-    background/            service worker: toolbar badge per tab, messaging
+    fields.content.ts      blurs text fields in every frame while a tab is recorded (Chrome)
+    background/            service worker: toolbar badge per tab, messaging, recording control
     popup/                 findings for the current tab, a switch per detector, "Fix all"
     options/               settings page
-fixtures/                  one specimen page per detector, plus clean.html
+    help/                  the help request page (Chrome)
+    offscreen/             the recorder: reads the tab's frames and encodes them (Chrome)
+fixtures/                  one specimen page per detector, plus clean.html and the
+                           checkout page the help tests record (fields.html)
 tests/unit/                Vitest, browser mode
 tests/e2e/                 Playwright, with the extension loaded
 site/                      the cepti.app one-pager
@@ -233,6 +258,11 @@ name is written, and `npm run lint` keeps it that way. Stored settings are not a
 - The look-alike check uses a short bundled list of well-known sites and a short list of
   two-part endings (`co.uk`), not the full Public Suffix List.
 - Heuristics can be wrong. Every finding can be hidden, every fix undone, and a site paused.
+- Recording blurs fields it can see. It cannot see into closed shadow roots, and text boxes
+  drawn on a canvas (some online editors) are not fields to the browser. A frame that a page
+  adds while it is being recorded reads the "recording" flag before it blurs, a few
+  milliseconds in which it has usually drawn nothing yet. The requester checks the recording
+  before sending, and can trim or delete it.
 
 ## Dependencies
 
@@ -280,6 +310,47 @@ leaves them out, because they are large.
 
 Not part of it yet: sending a report to anyone.
 
+## Show us where it hurts
+
+Stuck on a page? Ask [Accessibility Practice](https://www.a11ypract.org) for help, with a
+recording or a picture of the page if you like. Chrome (and other Chromium browsers) only.
+
+1. On the page, press the toolbar button and choose **Show us where it hurts**. A help page
+   opens in the next tab. It is the same form as the practice's web form, with the page's
+   address (no query string or fragment) and your browser filled in; change anything.
+2. Optionally **record the page**: its tab only, picture only (no sound), up to 3 minutes.
+   Text boxes on the page are blurred while it records, in every frame of the page (payment
+   forms framed from another site too) and in open shadow roots. Password fields are never
+   touched. A bar at the bottom of the page shows the time and has a Stop button; the popup
+   and `Alt+Shift+S` stop it too. When the tab loads a new page, the recording pauses until
+   that page's fields are blurred. Screen reader speech is not in the recording.
+3. **Check it.** The help page plays the recording back and lets you trim it, in one-second
+   steps. What you see there is exactly what is sent. Or delete it.
+4. Optionally take a **picture of the page** (fields blurred the same way) or add pictures from
+   your computer: up to 6, 4 MB in all.
+5. **Send request.** Nothing leaves the computer before this. A recording goes first, straight
+   to the practice's private storage at a one-time address the intake API hands out (the API
+   itself takes requests of a few megabytes at most). Then the request goes to the same intake
+   API as the web form, marked as coming from the extension, with the recording's id. You get
+   your case number on screen, and by email if you gave one.
+
+Recording and pictures work only on a tab where you pressed the toolbar button (the browser's
+`activeTab` rule), until that tab goes to another site. If you open the help page some other
+way, it says how to allow it.
+
+**Settings** are in `src/rules/help.json` (the practice, its intake API and upload hosts, the
+form's limits and choices, which match the web form) and `src/rules/recording.json` (length,
+size, frame rate, codecs, and which fields are blurred).
+
+**Server side**, in the practice's site (deyshin/A11yPract):
+
+- The intake API answers the extension only from the origins listed in its
+  `INTAKE_EXTENSION_ORIGINS` setting: add `chrome-extension://<id>` for each published build
+  (Chrome Web Store, Edge Add-ons), or sending fails.
+- The upload address comes from `POST /api/intake/upload`, which is not built yet. It takes
+  `type`, `size` and `seconds` and answers `{ ok, uploadUrl, recording }`. Until it exists, a
+  request with a recording offers to send without it.
+
 ## Safari
 
 See [docs/SAFARI.md](docs/SAFARI.md). `npm run build:safari` makes the Safari build; the
@@ -290,8 +361,9 @@ last step needs Xcode on a Mac and is untested.
 - **Phase 2: terms and conditions flag.** At sign-up, find the terms, summarize them with
   the browser's built-in model, check them against conditions the user sets, quote the
   clause that conflicts. General information, not legal advice.
-- **Phase 3: report an issue to a11ypract.** A masked, locally redacted recording with a
-  mandatory review screen and explicit consent. Local JSON export only for now.
+- **Phase 3: report an issue to a11ypract.** Partly built: "Show us where it hurts" sends a
+  help request with a reviewed, trimmed recording (Chrome). "Report this page" still saves a
+  local JSON file only; sending those is not decided.
 - **Phase 4: attention tools.** An infinite-scroll speed bump and a usage counter.
 
 Conventions for contributors (human or otherwise) are in [CLAUDE.md](./CLAUDE.md).

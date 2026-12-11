@@ -6,9 +6,11 @@
  * `rules/help.json`), and, for a recording, the one-time upload address that
  * API hands out, which must be on a host listed in the same file.
  *
- * No cookies, no referrer, no redirects: each request carries exactly what
- * the requester saw on the "Check and send" list, and nothing that identifies
- * the browser beyond what every request does.
+ * No cookies and no referrer: each request carries exactly what the requester
+ * saw on the "Check and send" list, and nothing that identifies the browser
+ * beyond what every request does. Requests to the API refuse redirects. The
+ * upload uses XMLHttpRequest for its progress events, which follows a redirect
+ * on its own; its address comes from the API and must be on a listed host.
  */
 
 export type SendFailure =
