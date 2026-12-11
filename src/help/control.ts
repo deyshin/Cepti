@@ -66,9 +66,22 @@ export async function recordingTabId(): Promise<number | null> {
   return (await currentFlag())?.tabId ?? null;
 }
 
+/** Requests only the extension's own pages may make: never a content script in a web page. */
+const FROM_OUR_PAGES_ONLY: ReadonlySet<HelpRequest['type']> = new Set([
+  'help-open',
+  'help-record-start',
+  'help-recording-taken',
+  'help-recording-drop',
+  'help-picture',
+]);
+
 /** Handles a request from the help page, the popup, the recording bar or the field blur script. */
-export async function handleHelpRequest(message: HelpRequest, sender: { tab?: { id?: number }; frameId?: number }): Promise<unknown> {
+export async function handleHelpRequest(
+  message: HelpRequest,
+  sender: { tab?: { id?: number }; frameId?: number; url?: string },
+): Promise<unknown> {
   const senderTab = sender.tab?.id;
+  if (FROM_OUR_PAGES_ONLY.has(message.type) && !sender.url?.startsWith(browser.runtime.getURL('/'))) return fail('failed');
   switch (message.type) {
     case 'help-open':
       await openHelpPage(message.tabId);
