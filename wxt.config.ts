@@ -3,7 +3,7 @@ import { PRODUCT_NAME } from './src/brand';
 
 /**
  * "Show us where it hurts" (asking a11ypract.org for help, with a recording or
- * picture of the page) is in the Chromium builds only. See src/help/available.ts.
+ * picture of the page) is in the Chromium builds only. See src/help/env.d.ts.
  */
 const withHelp = (browser: string) => browser !== 'firefox' && browser !== 'safari';
 
@@ -44,7 +44,10 @@ export default defineConfig({
         : {}),
     },
   }),
-  vite: () => ({
+  vite: (env) => ({
+    // Whether this build has "Show us where it hurts", written into the code as
+    // a literal so the other builds leave its code out (src/help/env.d.ts).
+    define: { 'import.meta.env.HELP': JSON.stringify(withHelp(env.browser)) },
     plugins: [
       {
         // The recording library compares text against U+FFFE, written as the raw

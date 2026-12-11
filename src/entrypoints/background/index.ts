@@ -1,5 +1,4 @@
 import { browser } from 'wxt/browser';
-import { HELP_AVAILABLE } from '@/help/available';
 import {
   badgeText,
   handleHelpRequest,
@@ -22,11 +21,11 @@ import { STOP_RECORDING_COMMAND, isBackgroundRequest, isHelpRequest, isOffscreen
  */
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender, sendResponse): true | undefined => {
-    if (HELP_AVAILABLE && isHelpRequest(message)) {
+    if (import.meta.env.HELP && isHelpRequest(message)) {
       void handleHelpRequest(message, sender).then(sendResponse, () => sendResponse(null));
       return true;
     }
-    if (HELP_AVAILABLE && isOffscreenEvent(message)) {
+    if (import.meta.env.HELP && isOffscreenEvent(message)) {
       void handleOffscreenEvent(message);
       return;
     }
@@ -53,7 +52,7 @@ export default defineBackground(() => {
   });
 
   browser.commands.onCommand.addListener((command, tab) => {
-    if (HELP_AVAILABLE && command === STOP_RECORDING_COMMAND) {
+    if (import.meta.env.HELP && command === STOP_RECORDING_COMMAND) {
       void stopRecording('asked');
       return;
     }
@@ -62,7 +61,7 @@ export default defineBackground(() => {
     browser.tabs.sendMessage(tab.id, { type: 'toggle-panel' }).catch(() => undefined);
   });
 
-  if (HELP_AVAILABLE) {
+  if (import.meta.env.HELP) {
     browser.tabs.onRemoved.addListener((tabId) => {
       void onTabRemoved(tabId);
     });
@@ -74,7 +73,7 @@ export default defineBackground(() => {
 
 async function setBadge(tabId: number, count: number): Promise<void> {
   try {
-    const badge = HELP_AVAILABLE
+    const badge = import.meta.env.HELP
       ? await badgeText(tabId, count)
       : { text: count > 0 ? String(Math.min(count, 99)) : '', color: '#101828' };
     await browser.action.setBadgeText({ tabId, text: badge.text });

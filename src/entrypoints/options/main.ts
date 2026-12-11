@@ -14,7 +14,6 @@ import { STRINGS as S } from '@/lib/strings';
 import { h } from '@/overlay/finding-item';
 import { downloadJson } from '@/report/download';
 import { detectorMetas, loadRules } from '@/rules';
-import { HELP_AVAILABLE } from '@/help/available';
 import { loadHelpRules } from '@/rules/help';
 import { renderDetectorToggles, syncDetectorToggles } from '@/ui/detector-toggles';
 import { adoptPageStyles } from '@/ui/page-styles';
@@ -148,7 +147,7 @@ async function main(): Promise<void> {
   ui.trustedEmpty.textContent = S.optionsTrustedEmpty;
   ui.privacyHeading.textContent = S.optionsPrivacyHeading;
   ui.privacy.replaceChildren(
-    ...S.optionsPrivacy(PRODUCT_NAME, HELP_AVAILABLE ? loadHelpRules().practice : null).map((paragraph) => h(document, 'p', { class: 'prose' }, paragraph)),
+    ...S.optionsPrivacy(PRODUCT_NAME, import.meta.env.HELP ? loadHelpRules().practice : null).map((paragraph) => h(document, 'p', { class: 'prose' }, paragraph)),
   );
   ui.forgetTimers.textContent = S.optionsForgetTimers;
   ui.reportsHeading.textContent = S.optionsReportsHeading;

@@ -1,6 +1,5 @@
 import { browser } from 'wxt/browser';
 import { Controller } from '@/content/controller';
-import { HELP_AVAILABLE } from '@/help/available';
 import {
   loadRecordingFlag,
   loadSettings,
@@ -110,44 +109,56 @@ export default defineContentScript({
       sendResponse({ ...controller.getState(), address: addressOf(document) });
     };
 
-    // "Show us where it hurts": the bar shown while this tab is recorded.
-    const bar = new RecordingBar(document, {
-      onStop: () => {
-        browser.runtime.sendMessage({ type: 'help-record-stop' } satisfies HelpRequest).catch(() => undefined);
-      },
-      warnSecondsLeft: loadRecordingRules().warnSecondsLeft,
-    });
-    const onBar = (message: unknown, _sender: unknown, sendResponse: (response?: unknown) => void): undefined => {
-      if (!isBarRequest(message)) return;
-      if (message.status?.recording) bar.show(message.status);
-      else bar.hide();
-      sendResponse(true);
-    };
-    // A page that opens while its tab is recorded shows the bar again.
-    void loadRecordingFlag()
-      .then(async (flag) => {
-        if (!HELP_AVAILABLE || !flag || ctx.isInvalid) return;
-        const status: unknown = await browser.runtime.sendMessage({ type: 'help-record-status' } satisfies HelpRequest);
-        if (isRecordStatus(status) && status.recording && status.thisTab) bar.show(status);
-      })
-      .catch(() => undefined);
-    const stopWatchingRecording = onRecordingFlagChanged((flag) => {
-      if (!flag) bar.hide();
-    });
+    // "Show us where it hurts" (Chromium builds): the bar shown while this tab is recorded.
+    const stopRecordingBar = import.meta.env.HELP ? showRecordingBar(ctx) : () => undefined;
 
     const stopWatchingSettings = onSettingsChanged((next) => controller.setSettings(next));
     browser.runtime.onMessage.addListener(onMessage);
-    browser.runtime.onMessage.addListener(onBar);
     controller.start();
 
     // The extension was updated or switched off: hand the page back.
     ctx.onInvalidated(() => {
       stopWatchingSettings();
-      stopWatchingRecording();
+      stopRecordingBar();
       browser.runtime.onMessage.removeListener(onMessage);
-      browser.runtime.onMessage.removeListener(onBar);
-      bar.hide();
       controller.stop();
     });
   },
 });
+
+/**
+ * The bar shown on the page while its tab is recorded for a help request: the
+ * background worker shows and hides it, and a page that opens mid-recording
+ * asks for it. Returns a function that takes it away.
+ */
+function showRecordingBar(ctx: { readonly isInvalid: boolean }): () => void {
+  const bar = new RecordingBar(document, {
+    onStop: () => {
+      browser.runtime.sendMessage({ type: 'help-record-stop' } satisfies HelpRequest).catch(() => undefined);
+    },
+    warnSecondsLeft: loadRecordingRules().warnSecondsLeft,
+  });
+  const onBar = (message: unknown, _sender: unknown, sendResponse: (response?: unknown) => void): undefined => {
+    if (!isBarRequest(message)) return;
+    if (message.status?.recording) bar.show(message.status);
+    else bar.hide();
+    sendResponse(true);
+  };
+  browser.runtime.onMessage.addListener(onBar);
+  // A page that opens while its tab is recorded shows the bar again.
+  void loadRecordingFlag()
+    .then(async (flag) => {
+      if (!flag || ctx.isInvalid) return;
+      const status: unknown = await browser.runtime.sendMessage({ type: 'help-record-status' } satisfies HelpRequest);
+      if (isRecordStatus(status) && status.recording && status.thisTab && !ctx.isInvalid) bar.show(status);
+    })
+    .catch(() => undefined);
+  const stopWatching = onRecordingFlagChanged((flag) => {
+    if (!flag) bar.hide();
+  });
+  return () => {
+    stopWatching();
+    browser.runtime.onMessage.removeListener(onBar);
+    bar.hide();
+  };
+}

@@ -1,7 +1,6 @@
 import { browser } from 'wxt/browser';
 import { PRODUCT_NAME } from '@/brand';
 import { loadSettings, onSettingsChanged, updateSettings } from '@/lib/ext-storage';
-import { HELP_AVAILABLE } from '@/help/available';
 import { isPageState, isRecordStatus, type ContentRequest, type HelpRequest, type PageState } from '@/lib/messages';
 import { withHost, type Settings } from '@/lib/settings';
 import { STRINGS as S } from '@/lib/strings';
@@ -198,7 +197,7 @@ async function refreshRecording(): Promise<void> {
 }
 
 function wireHelp(): void {
-  if (!HELP_AVAILABLE) return;
+  if (!import.meta.env.HELP) return;
   ui.helpSection.hidden = false;
   ui.helpHeading.textContent = S.popupHelp;
   ui.helpOpen.textContent = S.popupHelp;
@@ -232,7 +231,7 @@ async function main(): Promise<void> {
   ui.pageHeading.textContent = S.popupPageHeading;
   ui.status.textContent = S.popupChecking;
   ui.detectorsSummary.textContent = S.detectorsHeading;
-  ui.onDevice.textContent = HELP_AVAILABLE ? S.onDeviceHelp : S.onDevice;
+  ui.onDevice.textContent = import.meta.env.HELP ? S.onDeviceHelp : S.onDevice;
   ui.openSettings.textContent = S.settings;
   ui.report.textContent = S.reportOpen;
 
@@ -240,11 +239,11 @@ async function main(): Promise<void> {
   tabId = id;
   wire(settings);
   wireHelp();
-  await Promise.all([refresh(), HELP_AVAILABLE ? refreshRecording() : undefined]);
+  await Promise.all([refresh(), import.meta.env.HELP ? refreshRecording() : undefined]);
   // Pages change (timers tick, pop-ups appear). Keep the list current while the popup is open.
   setInterval(() => {
     void refresh();
-    if (HELP_AVAILABLE) void refreshRecording();
+    if (import.meta.env.HELP) void refreshRecording();
   }, REFRESH_MS);
 }
 

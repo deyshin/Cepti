@@ -16,7 +16,7 @@ export default defineContentScript({
   runAt: 'document_start',
   allFrames: true,
   matchAboutBlank: true,
-  // Chromium builds only: see src/help/available.ts.
+  // Chromium builds only: see src/help/env.d.ts.
   exclude: ['firefox', 'safari'],
 
   main() {
