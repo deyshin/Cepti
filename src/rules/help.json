@@ -1,0 +1,60 @@
+{
+  "practice": "Accessibility Practice",
+  "site": "https://www.a11ypract.org",
+  "email": "help@a11ypract.org",
+  "intake": {
+    "endpoint": "https://www.a11ypract.org/api/intake",
+    "uploadEndpoint": "https://www.a11ypract.org/api/intake/upload",
+    "uploadHosts": ["vercel.com"],
+    "channel": "extension",
+    "timeoutSeconds": 60,
+    "uploadTimeoutSeconds": 900
+  },
+  "officeHours": "Thursdays, 10:00 a.m. to 12:00 p.m. Central Time, at Impact Coffee in Decorah, Iowa. Walk-ins welcome.",
+  "privacyNote": "We keep who you are private, and we keep the product private too. Neither is named in public unless that person or team asks to be. What we learn from your report goes on our public Conditions board: the problem, what causes it and how to fix it. That way your report helps everyone who hits the same wall. With your OK, we also tell the team that makes the product, privately and without your name. We also use reports, with names removed, in our research.",
+  "symptoms": [
+    { "id": "nameless-button", "label": "A button or link your screen reader can't name" },
+    { "id": "zoom-collapse", "label": "A page that breaks when you zoom in or enlarge text" },
+    { "id": "mouse-lock", "label": "Something you can only do with a mouse" },
+    { "id": "timeout-amnesia", "label": "A form that times out or erases your answers" },
+    { "id": "captcha-wall", "label": "A CAPTCHA or verification you can't complete" },
+    { "id": "captionless-media", "label": "Video or audio with no captions or transcript" },
+    { "id": "faded-text", "label": "Colors or contrast you can't make out" },
+    { "id": "cryptic-errors", "label": "Instructions or error messages that make no sense" },
+    { "id": "cancel-maze", "label": "A cancel or unsubscribe process built to wear you down" },
+    { "id": "surprise-fees", "label": "Fees, terms, or choices hidden until the last step" },
+    {
+      "id": "loud-yes-quiet-no",
+      "label": "The choice the product wants is big and bright, while skip, cancel or no thanks is faint, tiny or hard to find"
+    },
+    { "id": "something-else", "label": "Something else" }
+  ],
+  "builderChoices": [
+    { "id": "private", "label": "Yes, privately, without my name" },
+    { "id": "contact", "label": "Yes, and they can contact me too" },
+    { "id": "none", "label": "No, just add it to the Conditions board" }
+  ],
+  "creditChoices": [
+    { "id": "none", "label": "No credit" },
+    { "id": "handle", "label": "A first name or handle" },
+    { "id": "full", "label": "A full name with a link" }
+  ],
+  "limits": {
+    "story": 20000,
+    "where": 1000,
+    "setup": 2000,
+    "callPlatform": 200,
+    "meetNeeds": 2000,
+    "name": 100,
+    "email": 254,
+    "creditName": 100,
+    "creditLink": 500
+  },
+  "pictures": {
+    "max": 6,
+    "maxBytes": 4000000,
+    "quality": 85,
+    "maxWidth": 1920,
+    "maxHeight": 1080
+  }
+}

@@ -1,6 +1,20 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { EXTENSION_OUTPUT, expect, launcher, openOptions, openPanel, openPopup, activeTabId, test } from './harness';
+
+/** The practice's addresses, which only the help page uses: see src/help/client.ts. */
+const HELP = JSON.parse(readFileSync(new URL('../../src/rules/help.json', import.meta.url), 'utf8')) as {
+  site: string;
+  intake: { endpoint: string; uploadEndpoint: string };
+};
+
+/** The script the help page loads, as a path in the package ('chunks/help-….js'). */
+function helpPageScript(): string {
+  const html = readFileSync(join(EXTENSION_OUTPUT, 'help.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script[^>]*\ssrc="\/([^"]+)"/g)].map((m) => m[1]!);
+  expect(scripts).toHaveLength(1);
+  return scripts[0]!;
+}
 
 /** Every file the built extension ships, as [relative path, text]. */
 function shippedFiles(dir = EXTENSION_OUTPUT, prefix = ''): [string, string][] {
@@ -13,29 +27,61 @@ function shippedFiles(dir = EXTENSION_OUTPUT, prefix = ''): [string, string][] {
 }
 
 test.describe('privacy: what the built extension is able to do', () => {
-  test('asks for storage and activeTab and nothing else', () => {
+  test('asks for storage, activeTab, tabCapture and offscreen, and nothing else', () => {
     const manifest = JSON.parse(readFileSync(join(EXTENSION_OUTPUT, 'manifest.json'), 'utf8'));
     expect(manifest.manifest_version).toBe(3);
-    // activeTab: a picture of the tab for a report, only after the toolbar button was pressed there.
-    expect(manifest.permissions).toEqual(['storage', 'activeTab']);
+    expect(manifest.permissions).toEqual([
+      'storage',
+      // A picture of the tab for a report, or a recording or picture for a help request:
+      // only of a tab where the toolbar button was pressed.
+      'activeTab',
+      // Record or picture that one tab, for a help request.
+      'tabCapture',
+      // The recorder runs in an offscreen document, only while it records or takes a picture.
+      'offscreen',
+    ]);
+    // Offscreen documents and capturing from the background worker need Chrome 116.
+    expect(manifest.minimum_chrome_version).toBe('116');
     expect(manifest.host_permissions).toBeUndefined();
     expect(manifest.optional_permissions).toBeUndefined();
     expect(manifest.optional_host_permissions).toBeUndefined();
     expect(manifest.externally_connectable).toBeUndefined();
     expect(manifest.web_accessible_resources).toBeUndefined();
     expect(manifest.content_security_policy).toBeUndefined();
-    // Runs in the top frame of ordinary web pages only.
-    expect(manifest.content_scripts).toHaveLength(1);
-    expect(manifest.content_scripts[0].matches).toEqual(['http://*/*', 'https://*/*']);
-    expect(manifest.content_scripts[0].all_frames).toBe(false);
+    // The detectors run in the top frame of ordinary web pages only.
+    expect(manifest.content_scripts).toHaveLength(2);
+    expect(manifest.content_scripts[0]).toEqual({
+      matches: ['http://*/*', 'https://*/*'],
+      all_frames: false,
+      run_at: 'document_idle',
+      js: ['content-scripts/content.js'],
+    });
+    // The field blur runs in every frame, from the start of each page, so a
+    // recording never sees a field before it is blurred.
+    expect(manifest.content_scripts[1]).toEqual({
+      matches: ['http://*/*', 'https://*/*'],
+      all_frames: true,
+      match_about_blank: true,
+      run_at: 'document_start',
+      js: ['content-scripts/fields.js'],
+    });
   });
 
-  test('ships no code that can make a network request or run remote code', () => {
+  test('ships network code only in the help page, and no code that runs remote code', () => {
     const files = shippedFiles();
     expect(files.length).toBeGreaterThan(4);
+    // The help page sends a help request when the requester presses Send request. Nothing else
+    // can reach the network: not the content scripts, the background worker, the popup, the
+    // options page or the recorder.
+    const helpScript = helpPageScript();
+    const network = [/\bfetch\s*\(/, /\bXMLHttpRequest\b/];
+    const withNetwork = files.filter(([, text]) => network.some((pattern) => pattern.test(text))).map(([path]) => path);
+    expect(withNetwork).toEqual([helpScript]);
+    // No other file loads the help page's script.
+    for (const [path, text] of files) {
+      if (path !== 'help.html') expect(text.includes(basename(helpScript)), `${path} loads the help page's script`).toBe(false);
+    }
     const forbidden = [
-      /\bfetch\s*\(/,
-      /\bXMLHttpRequest\b/,
       /\bWebSocket\b/,
       /\bsendBeacon\b/,
       /\bEventSource\b/,
@@ -56,7 +102,7 @@ test.describe('privacy: what the built extension is able to do', () => {
     for (const [path, text] of shippedFiles()) expect(/[\uFFFE\uFFFF]/.test(text), path).toBe(false);
   });
 
-  test('refers to no outside address', () => {
+  test('refers to no outside address but the practice it sends help requests to', () => {
     const allowed = new Set([
       'http://www.w3.org/2000/svg', // the SVG namespace, not a request
       'http://*/*', // the manifest's "run on web pages" patterns
@@ -64,6 +110,12 @@ test.describe('privacy: what the built extension is able to do', () => {
       // Links to documentation inside error messages of the recording library. Never requested.
       'https://evilmartians.com/chronicles/postcss-8-plugin-migration',
       'https://www.w3ctech.com/topic/2226',
+      // Help requests: the practice's site (a link), its intake API and its upload address.
+      HELP.site,
+      HELP.intake.endpoint,
+      HELP.intake.uploadEndpoint,
+      // Words in an error message ("…starts with https://, or…"), not an address.
+      'https://,',
     ]);
     const found = new Set<string>();
     for (const [, text] of shippedFiles()) {

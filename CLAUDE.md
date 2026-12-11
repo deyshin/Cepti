@@ -13,12 +13,24 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
    uses the `{product}` placeholder. Internal ids (storage keys, attributes, element names)
    use the neutral namespace in `src/lib/ns.ts`, so a rename never touches stored data.
 2. **Privacy.**
-   - All detection on-device. No network calls in Phase 1. No analytics, no telemetry.
-   - Permissions are `storage` and `activeTab` only. Recording for reports is off by default.
+   - All detection on-device. No analytics, no telemetry.
+   - **One way out to the network:** `src/help/client.ts`, called by the help page
+     ("Show us where it hurts") only after the requester presses Send request. It talks to the
+     practice's intake API in `src/rules/help.json`, and sends a recording to the one-time
+     upload address that API returns, which must be on a host listed there. No cookies, no
+     referrer. Nothing else may use the network: the linter and the end-to-end privacy tests
+     check it.
+   - Permissions are `storage` and `activeTab`, plus `tabCapture` and `offscreen` in Chromium
+     builds (record or picture the tab the requester pressed the toolbar button on). Recording
+     for reports is off by default. Recording for a help request runs only when asked, blurs the
+     page's text fields before the first frame, records no sound, and keeps the recording in
+     memory until it is sent or deleted.
    - Never read or store typed input values. Never touch password fields.
      Button captions go through `buttonLabel()` in `src/lib/dom.ts`; nothing else reads `.value`,
-     except the note field of the add-on's own report form (the user's words to themselves).
+     except the add-on's own forms: the report form's note and the help page (the user's own words).
    - Storage is `chrome.storage.local` only.
+   - The help feature is Chromium only. Its code must stay out of the Firefox and Safari builds:
+     test `import.meta.env.HELP` right where it is needed (see `src/help/env.d.ts`).
 3. **No remote code** (MV3). Detector rules ship as local JSON in `src/rules/`; code reads JSON.
 4. **Tunables live in JSON, not code.** Regex lists, keyword lists, thresholds, explanation
    text, per-site selector overrides: all in `src/rules/*.json`.
@@ -37,7 +49,9 @@ The same script keeps Node APIs out of `src/`.
 - Vitest in **browser mode** (real Chromium through Playwright) for detectors against the
   static pages in `fixtures/`. Detectors need real layout and computed styles.
 - Playwright for end-to-end: loads the built, unpacked extension and runs it on the fixtures.
-- No backend in this phase.
+- No backend of its own. Help requests go to the practice's intake API, which lives in the
+  practice's site (`deyshin/A11yPract`): its contract is in `src/help/submission.ts` and
+  `src/help/client.ts`.
 
 ## Layout
 
@@ -51,14 +65,21 @@ src/
   overlay/                 shadow-DOM badges, side panel, lookalike banner, shared finding card
   content/controller.ts    runs detectors, re-runs on MutationObserver (debounced), drives the overlay
   report/                  "Report this page": redaction, page snapshot, report builder, download
+  capture/                 recording: field blur, tab stream, VP8 encoder, WebM writer, trim
+  help/                    "Show us where it hurts": help page, answers, form data, network
+                           client, and the background worker's part (control.ts)
   lib/                     shared helpers (dom, color, selector, text, hostname, settings, messages)
-  ui/                      shared pieces of the popup and options page
+  ui/                      shared pieces of the popup, options and help pages
   entrypoints/
     content/               content script: glue between the controller and extension APIs
-    background/            service worker: badge count per tab, messaging
+    fields.content.ts      blurs text fields in every frame while a tab is recorded
+    background/            service worker: badge count per tab, messaging, recording control
     popup/                 findings for the current tab, toggle per detector, "Fix all"
     options/               settings page
-fixtures/*.html            one realistic specimen per detector + clean.html (zero findings)
+    help/                  the help request page
+    offscreen/             the recorder (reads the tab's frames, encodes them)
+fixtures/*.html            one realistic specimen per detector + clean.html (zero findings),
+                           and fields.html, the checkout page the help tests record
 tests/unit/                Vitest (browser mode)
 tests/e2e/                 Playwright with the extension loaded
 site/                      the cepti.app one-pager (static, deployed by Vercel)
@@ -104,6 +125,11 @@ Phase 1 detectors: `prechecked`, `confirmshaming`, `countdown`, `scarcity`,
 
 ## Fixtures and tests
 
+- End-to-end help tests use `test.use({ allowCapture: true })`: Playwright cannot press the
+  toolbar button, so the harness starts the browser with `--allowlisted-extension-id`, which
+  lets this extension capture any tab. Leave it off everywhere else. The practice's website
+  is played by Playwright routes (`standIn` in `tests/e2e/help.spec.ts`).
+
 - `fixtures/<detector>.html`: one realistic specimen per detector, flashy like real offenders.
 - `fixtures/clean.html`: honest look-alikes. Every detector must return zero findings on it.
 - A new detector or rule needs: a fixture specimen, a unit test that finds it, and a
@@ -146,7 +172,8 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
 - **An entry animation makes text invisible to `textContrast` for a moment** (opacity 0 is
   counted). Wait for the animation in tests.
 - **Vite adds a module-preload polyfill that calls `fetch()`.** It is switched off in
-  `wxt.config.ts`; an end-to-end test checks the bundle has no network API.
+  `wxt.config.ts`; an end-to-end test checks that only the help page's own script has a
+  network API.
 - **A raw U+FFFE in a content script stops the whole extension loading.** Chrome says the
   file "isn't UTF-8 encoded". rrweb's bundled code has one; `wxt.config.ts` writes such
   characters as escapes, and an end-to-end test checks for them.
@@ -154,6 +181,24 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   `tests/e2e` (checked by `tsconfig.node.json`). But WXT's types import Vite's, which pull
   in Node's globals, so `process` or `Buffer` in extension code passes the type checker.
   The convention linter's `no-node-apis` rule catches it instead.
+- **Tab capture with only maximum sizes letterboxes.** Chrome then draws every frame at
+  exactly the maximum (1920×1080), the tab enlarged inside black bars. Give a minimum too
+  (`src/capture/tab-stream.ts`) and frames come at the tab's own size.
+- **A captured tab whose page does not change can send no first frame.** Chrome sends the
+  tab's picture when the page changes, and once as a reader starts; that one is sometimes
+  lost (about 1 start in 50 under load). Then a recording or picture waited and failed.
+  `firstFrame()` opens a second reader for a moment, which makes Chrome send it again.
+- **A constant imported from another module is not a literal to the bundler.** Code behind
+  `if (HELP_AVAILABLE)` stayed in the Firefox build. `import.meta.env.HELP`, written in place
+  by `wxt.config.ts`, is dropped.
+- **Something that moves away from focus must not move when it has the focus.** A mouse
+  press focuses the button; if the recording bar moved then, the release landed elsewhere
+  and Stop never clicked.
+- **`seeked` fires before the new frame is drawn.** Tests that read a video's pixels after
+  seeking wait for `requestVideoFrameCallback` too. And a decoded VP8 frame's colors drift
+  (video color range): compare against the nearest of the colors used, not exact values.
+- **Playwright answers CORS preflights itself when a route is set.** The end-to-end tests
+  cannot prove the real servers' CORS headers; check those against the live site.
 
 ## Working agreements
 
@@ -173,6 +218,7 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   numbers scrubbed), with an optional picture (`activeTab`) and an optional masked rrweb
   recording of the last moments (a setting, off by default, memory only). All of it is shown
   before saving, and it is saved as a JSON file and, without the two heavy parts, in local
-  storage. Still to do, and not to build without a decision: sending a report anywhere
-  (explicit consent, endpoint configurable).
+  storage. Sending is built for help requests only ("Show us where it hurts", `src/help/`,
+  Dan's decision, 2026-12-11). Still not to build without a decision: sending a "Report this
+  page" report anywhere.
 - **Phase 4: attention tools** (infinite-scroll speed bump, usage counter).

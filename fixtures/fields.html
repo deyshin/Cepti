@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fernleaf Books — Fixture: checkout fields</title>
+<!--
+  A checkout page full of places to type: a name, an email address, a
+  password, a country list, a gift note, an editable message, a site search
+  inside a shadow root, a promo code inside a closed shadow root (the page's
+  own scripts cannot look in; it keeps the field in window.closedField so
+  tests can), delivery instructions in a frame of this page, and card fields
+  in a frame from another site, as payment forms are.
+
+  While a help request records or pictures this page, every one of these is
+  blurred except the password, which the add-on never touches. Buttons and
+  tick boxes stay clear: nobody types into them.
+  Used by tests/e2e/help.spec.ts.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 Georgia, "Times New Roman", serif; background: #fbfaf7; color: #1f2a24; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid #c9d1c8; }
+  header strong { font-size: 22px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 24px 120px; }
+  h1 { font-size: 28px; margin: 12px 0; }
+  /* Two columns, so every field fits in one screen (the tests record one screen). */
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 40px; align-items: start; }
+  .col { min-width: 0; }
+  .field { display: grid; gap: 4px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
+  input:not([type="checkbox"]), select, textarea, .editable { font: inherit; padding: 8px; border: 1px solid #5f6b61; border-radius: 6px; background: #fff; color: inherit; }
+  .editable { min-height: 44px; }
+  iframe { width: 100%; border: 1px solid #c9d1c8; border-radius: 8px; background: #fff; }
+  #f-card { height: 150px; }
+  #f-instructions { height: 110px; }
+  .pay { font: inherit; font-weight: 700; padding: 12px 28px; border: 0; border-radius: 8px; background: #1f5135; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Fernleaf Books</strong>
+  <fern-search></fern-search>
+</header>
+<main>
+  <h1>Checkout</h1>
+  <form id="checkout" action="#">
+    <div class="col">
+    <div class="field">
+      <label for="f-name">Full name</label>
+      <input id="f-name" name="name" autocomplete="name" value="Sam Rivera">
+    </div>
+    <div class="field">
+      <label for="f-email">Email</label>
+      <input id="f-email" type="email" name="email" autocomplete="email" value="sam@example.com">
+    </div>
+    <div class="field">
+      <label for="f-password">Create a password</label>
+      <input id="f-password" type="password" name="password" autocomplete="new-password" value="correct horse battery">
+    </div>
+    <div class="field">
+      <label for="f-country">Country</label>
+      <select id="f-country" name="country">
+        <option>United States</option>
+        <option selected>Canada</option>
+        <option>Mexico</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-note">Gift note</label>
+      <textarea id="f-note" name="note" rows="2">Happy birthday, Alex! Love, Sam</textarea>
+    </div>
+    <div class="field">
+      <span id="f-message-label">Message for the bookseller</span>
+      <div class="editable" id="f-message" contenteditable="true" aria-labelledby="f-message-label">Please wrap it in brown paper.</div>
+    </div>
+    <div class="row">
+      <input type="checkbox" id="f-gift" name="gift" checked>
+      <label for="f-gift">This order is a gift</label>
+    </div>
+    <input type="hidden" name="cart" value="fernleaf-cart-1234">
+    </div>
+    <div class="col">
+    <fern-promo></fern-promo>
+    <div class="field">
+      <iframe id="f-instructions" title="Delivery instructions" srcdoc="<!doctype html><html lang=en><meta charset=utf-8><style>body{margin:8px;font:16px/1.5 Georgia,serif}textarea{font:inherit;width:100%}</style><label for=i>Delivery instructions</label><textarea id=i rows=2>Leave it with the neighbor at number 12.</textarea></html>"></iframe>
+    </div>
+    <div class="field">
+      <iframe id="f-card" title="Card details"></iframe>
+    </div>
+    <button type="button" class="pay" id="f-pay">Pay $24.00</button>
+    </div>
+  </form>
+</main>
+<script>
+  // Site search, built as a web component with its own shadow root.
+  customElements.define('fern-search', class extends HTMLElement {
+    connectedCallback() {
+      if (this.shadowRoot) return;
+      const root = this.attachShadow({ mode: 'open' });
+      const style = document.createElement('style');
+      style.textContent = 'label{position:absolute;left:-9999px}input{font:16px Georgia,serif;padding:6px 10px;border:1px solid #5f6b61;border-radius:999px}';
+      const label = document.createElement('label');
+      label.htmlFor = 'q';
+      label.textContent = 'Search the shop';
+      const input = document.createElement('input');
+      input.type = 'search';
+      input.id = 'q';
+      input.value = 'mystery novels';
+      root.append(style, label, input);
+    }
+  });
+
+  // A promo code box in a closed shadow root: no script outside it can reach in.
+  customElements.define('fern-promo', class extends HTMLElement {
+    connectedCallback() {
+      if (this.promo) return;
+      const root = this.attachShadow({ mode: 'closed' });
+      const style = document.createElement('style');
+      style.textContent = ':host{display:grid;gap:4px;margin-bottom:12px}input{font:16px/1.5 Georgia,serif;padding:8px;border:1px solid #5f6b61;border-radius:6px}';
+      const label = document.createElement('label');
+      label.htmlFor = 'promo';
+      label.textContent = 'Promo code';
+      const input = document.createElement('input');
+      input.id = 'promo';
+      input.value = 'BOOKWORM10';
+      root.append(style, label, input);
+      this.promo = input;
+      window.closedField = input;
+    }
+  });
+
+  // Card fields come from the payment company's own site, in a frame, as on
+  // real shops. Here that is another origin on the same test server.
+  const other = location.hostname === '127.0.0.1' ? 'localhost' : '127.0.0.1';
+  document.getElementById('f-card').src = 'http://' + other + ':' + location.port + '/fields-frame.html';
+</script>
+</body>
+</html>

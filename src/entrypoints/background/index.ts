@@ -1,15 +1,34 @@
 import { browser } from 'wxt/browser';
-import { isBackgroundRequest } from '@/lib/messages';
+import {
+  badgeText,
+  handleHelpRequest,
+  handleOffscreenEvent,
+  onTabRemoved,
+  resetRecordingState,
+  stopRecording,
+} from '@/help/control';
+import { STOP_RECORDING_COMMAND, isBackgroundRequest, isHelpRequest, isOffscreenEvent } from '@/lib/messages';
 
 /**
  * Background service worker.
  *
  * Keeps the toolbar badge in step with each tab's open findings and does the
  * few things a content script cannot (open the options page, leave a page).
- * It holds no state of its own, so it is safe for the browser to stop it.
+ * For "Show us where it hurts" it gets the browser's permission to record or
+ * picture a tab and runs the recording (see `src/help/control.ts`); what it
+ * must remember while recording is kept in storage, so it is still safe for
+ * the browser to stop this worker.
  */
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((message, sender, sendResponse): true | undefined => {
+    if (import.meta.env.HELP && isHelpRequest(message)) {
+      void handleHelpRequest(message, sender).then(sendResponse, () => sendResponse(null));
+      return true;
+    }
+    if (import.meta.env.HELP && isOffscreenEvent(message)) {
+      void handleOffscreenEvent(message);
+      return;
+    }
     if (!isBackgroundRequest(message)) return;
     const tabId = sender.tab?.id;
 
@@ -33,17 +52,33 @@ export default defineBackground(() => {
   });
 
   browser.commands.onCommand.addListener((command, tab) => {
+    if (import.meta.env.HELP && command === STOP_RECORDING_COMMAND) {
+      void stopRecording('asked');
+      return;
+    }
     if (command !== 'toggle-panel' || tab?.id === undefined) return;
     // No content script on this page (browser pages, the web store): nothing to toggle.
     browser.tabs.sendMessage(tab.id, { type: 'toggle-panel' }).catch(() => undefined);
   });
+
+  if (import.meta.env.HELP) {
+    browser.tabs.onRemoved.addListener((tabId) => {
+      void onTabRemoved(tabId);
+    });
+    // A recording never outlives the browser or an update of the extension.
+    browser.runtime.onStartup.addListener(() => void resetRecordingState());
+    browser.runtime.onInstalled.addListener(() => void resetRecordingState());
+  }
 });
 
 async function setBadge(tabId: number, count: number): Promise<void> {
   try {
-    await browser.action.setBadgeText({ tabId, text: count > 0 ? String(Math.min(count, 99)) : '' });
-    if (count > 0) {
-      await browser.action.setBadgeBackgroundColor({ tabId, color: '#101828' });
+    const badge = import.meta.env.HELP
+      ? await badgeText(tabId, count)
+      : { text: count > 0 ? String(Math.min(count, 99)) : '', color: '#101828' };
+    await browser.action.setBadgeText({ tabId, text: badge.text });
+    if (badge.text) {
+      await browser.action.setBadgeBackgroundColor({ tabId, color: badge.color });
       await browser.action.setBadgeTextColor({ tabId, color: '#ffffff' });
     }
   } catch {

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Card details</title>
+<!--
+  A payment company's card form. fields.html shows it in a frame from another
+  origin, the way shops embed card fields.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 8px; font: 16px/1.5 system-ui, sans-serif; color: #1f2a24; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+  label { display: grid; gap: 4px; }
+  input { font: inherit; padding: 8px; border: 1px solid #5f6b61; border-radius: 6px; }
+</style>
+</head>
+<body>
+  <div class="grid">
+    <label>Card number <input id="card-number" inputmode="numeric" autocomplete="cc-number" value="4242 4242 4242 4242"></label>
+    <label>Expiry <input id="card-expiry" autocomplete="cc-exp" value="12 / 29"></label>
+    <label>Security code <input id="card-cvc" autocomplete="cc-csc" value="123"></label>
+  </div>
+</body>
+</html>

@@ -131,3 +131,50 @@ export async function clearReports(): Promise<number> {
   await browser.storage.local.remove(STORAGE_KEYS.reports);
   return count;
 }
+
+// --- recording in progress ---------------------------------------------------
+//
+// While a tab is recorded for a help request, this says so. The small script
+// that blurs text fields reads it on every new page, so it can blur at once,
+// before the page shows anything. It holds tab numbers and a time, nothing
+// about the page. It is removed when the recording stops.
+
+export interface RecordingFlag {
+  /** The tab being recorded. */
+  tabId: number;
+  /** The help page's tab, which gets the recording. */
+  helpTabId: number;
+  /** `Date.now()` when the recording started. */
+  startedAt: number;
+}
+
+function isRecordingFlag(value: unknown): value is RecordingFlag {
+  if (typeof value !== 'object' || value === null) return false;
+  const flag = value as Record<string, unknown>;
+  return typeof flag.tabId === 'number' && typeof flag.helpTabId === 'number' && typeof flag.startedAt === 'number';
+}
+
+export async function loadRecordingFlag(): Promise<RecordingFlag | null> {
+  const stored = await browser.storage.local.get(STORAGE_KEYS.recording);
+  const flag = stored[STORAGE_KEYS.recording];
+  return isRecordingFlag(flag) ? flag : null;
+}
+
+export async function saveRecordingFlag(flag: RecordingFlag): Promise<void> {
+  await browser.storage.local.set({ [STORAGE_KEYS.recording]: flag });
+}
+
+export async function clearRecordingFlag(): Promise<void> {
+  await browser.storage.local.remove(STORAGE_KEYS.recording);
+}
+
+/** Calls `listener` when a recording starts or stops. Returns a stop function. */
+export function onRecordingFlagChanged(listener: (flag: RecordingFlag | null) => void): () => void {
+  const handler = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+    if (area !== 'local') return;
+    const change = changes[STORAGE_KEYS.recording];
+    if (change) listener(isRecordingFlag(change.newValue) ? change.newValue : null);
+  };
+  browser.storage.onChanged.addListener(handler);
+  return () => browser.storage.onChanged.removeListener(handler);
+}
