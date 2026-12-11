@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { FrameRecorder, codecIdFor, fitSize, type EncoderSettings } from '@/capture/encoder';
+import { firstFrame, frameReader, nextFrame } from '@/capture/tab-stream';
 import { frameBytes, keyFrameTimes, snapStart, trimFrames } from '@/capture/trim';
 import { ID, idBytes, muxWebm, muxWebmParts, sizeBytes, uintBytes, type EncodedFrame } from '@/capture/webm';
 import { child, childrenOf, concatBytes, floatOf, parseEbml, textOf, uintOf, type EbmlNode } from './helpers/ebml';
@@ -409,5 +410,65 @@ describe('recording with the browser encoder', () => {
     recorder.abort();
     expect(recorder.bytes).toBe(0);
     expect(recorder.stopped).toBe(true);
+  });
+});
+
+describe("a captured tab's first frame", () => {
+  const tracks: MediaStreamTrack[] = [];
+  afterEach(() => {
+    for (const track of tracks.splice(0)) track.stop();
+  });
+
+  /** A canvas track sends a frame only when asked, like a tab whose page does not change. */
+  function stillTrack(): MediaStreamTrack {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 48;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = 'rgb(200, 30, 30)';
+    context.fillRect(0, 0, 64, 48);
+    const track = canvas.captureStream(0).getVideoTracks()[0]!;
+    tracks.push(track);
+    return track;
+  }
+
+  it('asks again when the first frame was lost, and gets one soon', async () => {
+    const track = stillTrack();
+    const reader = frameReader(track);
+    // The frame sent as the reader started: here it is the one that gets lost.
+    (await nextFrame(reader, 2000))?.close();
+
+    const started = performance.now();
+    const frame = await firstFrame(track, reader, 4000, 100);
+    expect(frame).not.toBeNull();
+    expect([frame!.displayWidth, frame!.displayHeight]).toEqual([64, 48]);
+    expect(performance.now() - started).toBeLessThan(1500);
+    frame!.close();
+  });
+
+  it('without asking again, nothing more comes from a still page', async () => {
+    const track = stillTrack();
+    const reader = frameReader(track);
+    (await nextFrame(reader, 2000))?.close();
+    expect(await nextFrame(reader, 600)).toBeNull();
+  });
+
+  it('gives up after the time allowed, and at once when the track ends', async () => {
+    // A track that never sends a frame, even when asked.
+    const Generator = (globalThis as { MediaStreamTrackGenerator?: new (init: { kind: 'video' }) => MediaStreamTrack })
+      .MediaStreamTrackGenerator!;
+    const silent = new Generator({ kind: 'video' });
+    tracks.push(silent);
+    let started = performance.now();
+    expect(await firstFrame(silent, frameReader(silent), 500, 100)).toBeNull();
+    expect(performance.now() - started).toBeGreaterThanOrEqual(480);
+
+    const ended = stillTrack();
+    const reader = frameReader(ended);
+    (await nextFrame(reader, 2000))?.close();
+    started = performance.now();
+    ended.stop();
+    expect(await firstFrame(ended, reader, 4000, 100)).toBeNull();
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

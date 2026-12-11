@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
 import { FrameRecorder, type Recording } from '@/capture/encoder';
-import { blobToDataUrl, frameReader, frameToJpeg, nextFrame, openTabStream } from '@/capture/tab-stream';
+import { blobToDataUrl, firstFrame, frameReader, frameToJpeg, nextFrame, openTabStream } from '@/capture/tab-stream';
 import { NS } from '@/lib/ns';
 import {
   MEDIA_CHANNEL,
@@ -25,8 +25,8 @@ import { loadHelpRules, loadRecordingRules } from '@/rules/help';
 
 const recordingRules = loadRecordingRules();
 const pictureRules = loadHelpRules().pictures;
-/** How long to wait for the tab's first frame. */
-const FIRST_FRAME_MS = 3000;
+/** How long to wait for the tab's first frame. A busy computer can take seconds. */
+const FIRST_FRAME_MS = 8000;
 /** A picture uses the newest frame within this time: the first may come from before the blur. */
 const STILL_SETTLE_MS = 400;
 const ALIVE_MS = 20_000;
@@ -79,7 +79,7 @@ async function record(streamId: string, owner: number): Promise<OffscreenStatus>
     return status(false, 'no video');
   }
   const reader = frameReader(track);
-  const first = await nextFrame(reader, FIRST_FRAME_MS);
+  const first = await firstFrame(track, reader, FIRST_FRAME_MS);
   if (!first) {
     stopTracks(stream);
     return status(false, 'no frame');
@@ -153,7 +153,7 @@ async function still(streamId: string): Promise<PictureResult> {
     const track = stream.getVideoTracks()[0];
     if (!track) return { ok: false, reason: 'failed' };
     const reader = frameReader(track);
-    let frame = await nextFrame(reader, FIRST_FRAME_MS);
+    let frame = await firstFrame(track, reader, FIRST_FRAME_MS);
     if (!frame) return { ok: false, reason: 'failed' };
     // Keep the newest frame that comes soon: the page may still be drawing its blur.
     const until = performance.now() + STILL_SETTLE_MS;

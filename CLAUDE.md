@@ -184,6 +184,10 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
 - **Tab capture with only maximum sizes letterboxes.** Chrome then draws every frame at
   exactly the maximum (1920×1080), the tab enlarged inside black bars. Give a minimum too
   (`src/capture/tab-stream.ts`) and frames come at the tab's own size.
+- **A captured tab whose page does not change can send no first frame.** Chrome sends the
+  tab's picture when the page changes, and once as a reader starts; that one is sometimes
+  lost (about 1 start in 50 under load). Then a recording or picture waited and failed.
+  `firstFrame()` opens a second reader for a moment, which makes Chrome send it again.
 - **A constant imported from another module is not a literal to the bundler.** Code behind
   `if (HELP_AVAILABLE)` stayed in the Firefox build. `import.meta.env.HELP`, written in place
   by `wxt.config.ts`, is dropped.

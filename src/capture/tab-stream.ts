@@ -67,6 +67,52 @@ export async function nextFrame(reader: ReadableStreamDefaultReader<VideoFrame>,
   return frame;
 }
 
+/**
+ * The track's first frame, or null if none comes in time or the stream ended.
+ *
+ * Chrome sends a tab's picture when the page changes, and once when a reader
+ * starts. That one can be lost while the reader is being set up; a page that
+ * does not change then sends nothing more. So while no frame has come, a second
+ * reader is opened every `askEveryMs` for a moment: each new reader makes
+ * Chrome send the picture again, to every reader of the track.
+ */
+export async function firstFrame(
+  track: MediaStreamTrack,
+  reader: ReadableStreamDefaultReader<VideoFrame>,
+  timeoutMs: number,
+  askEveryMs = 500,
+): Promise<VideoFrame | null> {
+  const read = reader.read().then(
+    (result) => (result.done ? null : result.value), // lint-allow: no-typed-values (a video frame, not a form field)
+    () => null,
+  );
+  const deadline = performance.now() + timeoutMs;
+  let asking: ReadableStreamDefaultReader<VideoFrame> | null = null;
+  try {
+    for (let left = timeoutMs; left > 0; left = deadline - performance.now()) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const wait = new Promise<'wait'>((resolve) => {
+        timer = setTimeout(() => resolve('wait'), Math.min(askEveryMs, left));
+      });
+      const frame = await Promise.race([read, wait]);
+      clearTimeout(timer);
+      if (frame !== 'wait') return frame;
+      if (performance.now() >= deadline) break;
+      void asking?.cancel().catch(() => undefined);
+      asking = frameReader(track);
+      void asking.read().then(
+        (result) => result.value?.close(), // lint-allow: no-typed-values (a video frame, not a form field)
+        () => undefined,
+      );
+    }
+    // A frame that arrives after the timeout must still be closed.
+    void read.then((late) => late?.close());
+    return null;
+  } finally {
+    void asking?.cancel().catch(() => undefined);
+  }
+}
+
 export interface Still {
   readonly blob: Blob;
   readonly width: number;

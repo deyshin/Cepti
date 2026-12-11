@@ -349,8 +349,13 @@ async function hasOffscreen(): Promise<boolean> {
 }
 
 let creating: Promise<void> | null = null;
+let closing: Promise<void> | null = null;
 
 async function ensureOffscreen(): Promise<void> {
+  // A document on its way out takes no more messages: wait until it is gone, then make another.
+  if (closing) await closing;
+  // A document still loading is listed already, but cannot answer yet.
+  if (creating) return creating;
   if (await hasOffscreen()) return;
   creating ??= browser.offscreen
     .createDocument({
@@ -368,11 +373,25 @@ async function ensureOffscreen(): Promise<void> {
   await creating;
 }
 
+/** True while a recording or a picture needs the offscreen document, or it is being made or closed. */
+function offscreenInUse(): boolean {
+  return Boolean(flag) || pictureTabId !== null || creating !== null || closing !== null;
+}
+
+/** Closes the offscreen document when nothing needs it: no recording, none waiting for its help page, no picture. */
 async function closeOffscreenIfIdle(): Promise<void> {
-  if (!(await hasOffscreen()) || (await currentFlag())) return;
+  if (offscreenInUse() || !(await hasOffscreen()) || (await currentFlag())) return;
   const status = await sendOffscreen<OffscreenStatus>({ target: 'offscreen', type: 'offscreen-status' });
   if (status && (status.recording || status.holding)) return;
-  await browser.offscreen.closeDocument().catch(() => undefined);
+  // A recording or a picture may have started while the document answered.
+  if (offscreenInUse()) return;
+  closing = browser.offscreen
+    .closeDocument()
+    .catch(() => undefined)
+    .finally(() => {
+      closing = null;
+    });
+  await closing;
 }
 
 async function sendOffscreen<T = unknown>(message: OffscreenRequest): Promise<T | null> {
