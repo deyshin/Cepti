@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { FieldBlur, blurCss } from '@/capture/blur';
+import { FieldBlur, blurCss, type ShadowRootOf } from '@/capture/blur';
 import { loadRecordingFlag, onRecordingFlagChanged } from '@/lib/ext-storage';
 import { isFieldsRequest, type HelpRequest } from '@/lib/messages';
 import { loadRecordingRules } from '@/rules/help';
@@ -21,10 +21,18 @@ export default defineContentScript({
 
   main() {
     const top = window === window.top;
+    // Closed shadow roots too: an extension may look inside them, the page's own scripts may not.
+    const shadowRootOf: ShadowRootOf = (element) => {
+      try {
+        return browser.dom?.openOrClosedShadowRoot?.(element as HTMLElement) ?? element.shadowRoot;
+      } catch {
+        return element.shadowRoot;
+      }
+    };
     let blur: FieldBlur | null = null;
     const set = (on: boolean) => {
       if (on) {
-        blur ??= new FieldBlur(document, blurCss(loadRecordingRules().blur));
+        blur ??= new FieldBlur(document, blurCss(loadRecordingRules().blur), shadowRootOf);
         blur.on();
       } else {
         blur?.off();

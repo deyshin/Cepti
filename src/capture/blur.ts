@@ -1,8 +1,10 @@
 /**
  * Blurs what is typed into a page while the tab is recorded or pictured.
  *
- * One style sheet, adopted by the document and by every open shadow root,
- * blurs text fields, drop-down lists and editable areas, whatever they hold.
+ * One style sheet, adopted by the document and by every shadow root it can
+ * reach, blurs text fields, drop-down lists and editable areas, whatever they
+ * hold. A content script reaches closed shadow roots too, through the
+ * extension API that `shadowRootOf` stands for.
  * Nothing reads the fields: the blur is drawn by the browser. Password fields
  * are left alone; they show dots already. The rules (`recording.json`) say
  * which fields; the requester checks the result in the preview before sending.
@@ -23,6 +25,9 @@ export function blurCss(rules: BlurRules): string {
   return `${selectors} {\n  filter: blur(max(${rules.minRadiusPx}px, ${rules.radius})) !important;\n}`;
 }
 
+/** An element's shadow root, if it has one. The page's own view sees open ones only. */
+export type ShadowRootOf = (element: Element) => ShadowRoot | null;
+
 export class FieldBlur {
   private readonly sheet: CSSStyleSheet;
   private readonly roots = new Set<Document | ShadowRoot>();
@@ -31,6 +36,7 @@ export class FieldBlur {
   constructor(
     private readonly doc: Document,
     css: string,
+    private readonly shadowRootOf: ShadowRootOf = (element) => element.shadowRoot,
   ) {
     const view = doc.defaultView;
     if (!view) throw new Error('This document has no window.');
@@ -64,12 +70,12 @@ export class FieldBlur {
       this.adopt(root);
       const inner = this.doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
       for (let node = inner.nextNode(); node; node = inner.nextNode()) {
-        const shadow = (node as Element).shadowRoot;
+        const shadow = this.shadowRootOf(node as Element);
         if (shadow) visit(shadow);
       }
     };
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const shadow = (node as Element).shadowRoot;
+      const shadow = this.shadowRootOf(node as Element);
       if (shadow) visit(shadow);
     }
   }

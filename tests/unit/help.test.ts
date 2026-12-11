@@ -158,6 +158,26 @@ describe('field blur', () => {
     expect(blur.active).toBe(false);
   });
 
+  it('reaches closed shadow roots through the extension\'s view of them', () => {
+    const { doc } = page();
+    const closedHost = doc.createElement('div');
+    doc.body.append(closedHost);
+    const closed = closedHost.attachShadow({ mode: 'closed' });
+    const field = doc.createElement('input');
+    closed.append(field);
+    // The page's own view: closed roots are out of reach.
+    const pageView = new FieldBlur(doc, css);
+    pageView.on();
+    expect(filterOf(field)).toBe('none');
+    pageView.off();
+    // A content script's view (chrome.dom.openOrClosedShadowRoot) sees them.
+    const extensionView = new FieldBlur(doc, css, (el) => (el === closedHost ? closed : el.shadowRoot));
+    extensionView.on();
+    expect(filterOf(field)).toMatch(/^blur\(/);
+    extensionView.off();
+    expect(filterOf(field)).toBe('none');
+  });
+
   it('puts itself back when the page drops it, and finds shadow roots made later', async () => {
     const { doc } = page();
     const blur = new FieldBlur(doc, css);

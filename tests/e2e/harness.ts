@@ -144,6 +144,8 @@ export const test = base.extend<Fixtures & Options>({
 
   background: async ({ context }, use) => {
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    // DEBUG_BG=1 prints what the background worker logs, for chasing a failure.
+    if (process.env.DEBUG_BG) worker.on('console', (message) => console.log('[background]', message.text()));
     await use(worker);
   },
 

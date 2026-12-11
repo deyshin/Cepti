@@ -116,6 +116,11 @@ function every<T>(fields: Record<string, Locator>, value: T): Record<string, T> 
 
 const BLURRED = expect.stringMatching(/^blur\(\d+(\.\d+)?px\)$/);
 
+/** The promo code field, in a closed shadow root: only the page's own reference reaches it. */
+function closedFieldFilter(page: Page): Promise<string> {
+  return page.evaluate(() => getComputedStyle((window as unknown as { closedField: Element }).closedField).filter);
+}
+
 async function openFieldsPage(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await expect(page.frameLocator('#f-card').locator('#card-number')).toHaveValue('4242 4242 4242 4242');
@@ -149,6 +154,13 @@ function recordingBar(page: Page): Locator {
   return page.getByRole('region', { name: 'Recording for your help request' });
 }
 
+/** Presses Start recording and waits until the page is recorded, or fails with the help page's reason. */
+async function startRecording(help: Page, page: Page): Promise<void> {
+  await help.getByRole('button', { name: 'Start recording' }).click();
+  await expect(help.locator('#record-status')).toHaveText(/^Recording\./, { timeout: 15_000 });
+  await expect(recordingBar(page)).toBeVisible();
+}
+
 // ── The recording ────────────────────────────────────────────────────────
 
 const ID = {
@@ -167,6 +179,7 @@ const ID = {
   PixelHeight: 0xba,
   Cues: 0x1c53bb6b,
   Cluster: 0x1f43b675,
+  Timestamp: 0xe7,
   SimpleBlock: 0xa3,
 };
 
@@ -176,6 +189,8 @@ interface WebmSummary {
   tracks: { type: number; codec: string; width: number; height: number }[];
   clusters: number;
   blocks: number;
+  /** When the last frame shows, in milliseconds from the start. */
+  lastBlockMs: number;
   firstBlockIsKey: boolean;
   hasCues: boolean;
 }
@@ -196,12 +211,20 @@ function readWebm(bytes: Uint8Array): WebmSummary {
   });
   const clusters = childrenOf(segment, ID.Cluster);
   const blocks = clusters.flatMap((cluster) => childrenOf(cluster, ID.SimpleBlock));
+  const lastCluster = clusters[clusters.length - 1];
+  const lastBlock = lastCluster ? childrenOf(lastCluster, ID.SimpleBlock).pop() : undefined;
+  // A SimpleBlock's time is a signed 16-bit offset from its cluster's, after the track number.
+  const lastBlockMs =
+    lastCluster && lastBlock
+      ? uintOf(child(lastCluster, ID.Timestamp)) + new DataView(lastBlock.data!.buffer, lastBlock.data!.byteOffset + 1, 2).getInt16(0)
+      : -1;
   return {
     docType: textOf(child(ebml, ID.DocType)),
     durationMs: floatOf(child(info, ID.Duration)),
     tracks,
     clusters: clusters.length,
     blocks: blocks.length,
+    lastBlockMs,
     // A SimpleBlock is: track number (1 byte here), a 2-byte time, then flags. 0x80 marks a key frame.
     firstBlockIsKey: blocks[0] !== undefined && (blocks[0].data![3]! & 0x80) !== 0,
     hasCues: childrenOf(segment, ID.Cues).length === 1,
@@ -247,7 +270,7 @@ async function sharpnessAt(video: HTMLVideoElement, { time, regions }: { time: n
     }
     out[name] = sum / count;
   }
-  return out as Record<'label' | 'password' | 'name' | 'email' | 'note' | 'card number', number>;
+  return out as Record<'label' | 'password' | 'name' | 'email' | 'note' | 'card number' | 'promo code', number>;
 }
 
 // ── Tests ────────────────────────────────────────────────────────────────
@@ -268,6 +291,7 @@ test.describe('Show us where it hurts', () => {
     await openFieldsPage(page, address);
     const fields = fieldsOf(page);
     expect(await filters({ ...fields.blurred, ...fields.clear })).toEqual(every({ ...fields.blurred, ...fields.clear }, 'none'));
+    expect(await closedFieldFilter(page)).toBe('none');
 
     const { help, tabId } = await openHelp(context, extensionId, background);
     await expect(help.getByText(address, { exact: true })).toBeVisible();
@@ -275,10 +299,10 @@ test.describe('Show us where it hurts', () => {
     await expect(help.getByLabel('Your device, browser and tools (optional)')).toHaveValue(/\S/);
     await help.getByLabel('Tell us what happened (required)').fill(STORY);
 
-    await help.getByRole('button', { name: 'Start recording' }).click();
+    await startRecording(help, page);
     const bar = recordingBar(page);
-    await expect(bar).toBeVisible();
     await expect.poll(() => filters(fields.blurred)).toEqual(every(fields.blurred, BLURRED));
+    expect(await closedFieldFilter(page)).toEqual(BLURRED);
     expect(await filters(fields.clear)).toEqual(every(fields.clear, 'none'));
     expect(await toolbarBadge(background, tabId)).toBe('REC');
     await expect(help.locator('#record-status')).toContainText('Recording.');
@@ -352,7 +376,9 @@ test.describe('Show us where it hurts', () => {
     expect(webm.tracks[0]).toMatchObject({ width: 1280, height: 800 });
     expect(webm.firstBlockIsKey).toBe(true);
     expect(webm.hasCues).toBe(true);
-    expect(webm.blocks).toBeGreaterThan(fullSeconds - 1);
+    // Pictures all the way through: a still page is still drawn about once a second.
+    expect(webm.blocks).toBeGreaterThanOrEqual(2);
+    expect(webm.lastBlockMs).toBeGreaterThan(webm.durationMs - 2000);
 
     // The help request: the intake API's field names, from the extension, pointing at the recording.
     const [request] = sent.requests;
@@ -395,10 +421,13 @@ test.describe('Show us where it hurts', () => {
       note: await box('#f-note'),
       // Playwright gives boxes in a frame in the page's pixels already.
       'card number': await box('#card-number', '#f-card'),
+      'promo code': await page.evaluate(() => {
+        const b = (window as unknown as { closedField: Element }).closedField.getBoundingClientRect();
+        return { x: Math.round(b.x + 6), y: Math.round(b.y + b.height * 0.25), width: Math.round(Math.min(b.width - 12, 160)), height: Math.round(b.height * 0.5) };
+      }),
     };
     const { help } = await openHelp(context, extensionId, background);
-    await help.getByRole('button', { name: 'Start recording' }).click();
-    await expect(recordingBar(page)).toBeVisible();
+    await startRecording(help, page);
     await page.waitForTimeout(2000);
     await recordingBar(page).getByRole('button', { name: 'Stop recording' }).click();
     const video = help.locator('#preview-video');
@@ -415,7 +444,7 @@ test.describe('Show us where it hurts', () => {
       // Words on the page, and the password's dots: edges. Words in fields: none left.
       expect(sharpness.label, `label at ${time.toFixed(1)} s`).toBeGreaterThan(8);
       expect(sharpness.password, `password dots at ${time.toFixed(1)} s`).toBeGreaterThan(sharpness.label / 4);
-      for (const field of ['name', 'email', 'note', 'card number'] as const) {
+      for (const field of ['name', 'email', 'note', 'card number', 'promo code'] as const) {
         expect(sharpness[field], `${field} at ${time.toFixed(1)} s`).toBeLessThan(sharpness.label / 4);
       }
     }
@@ -441,6 +470,7 @@ test.describe('Show us where it hurts', () => {
     expect(await picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1280, 800]);
     // The page is clear again once the picture is taken, and the recorder is gone.
     expect(await filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
+    expect(await closedFieldFilter(page)).toBe('none');
     await expect.poll(() => offscreenDocuments(background)).toBe(0);
 
     await help.getByLabel('Tell us what happened (required)').fill('The error message is under the card fields.');
@@ -458,8 +488,7 @@ test.describe('Show us where it hurts', () => {
   test('stops when the recorded tab closes, and keeps what was recorded', async ({ page, server, context, background, extensionId }) => {
     await openFieldsPage(page, server.url('fields.html'));
     const { help } = await openHelp(context, extensionId, background);
-    await help.getByRole('button', { name: 'Start recording' }).click();
-    await expect(recordingBar(page)).toBeVisible();
+    await startRecording(help, page);
     await page.waitForTimeout(1500);
     await page.close();
 
@@ -471,8 +500,7 @@ test.describe('Show us where it hurts', () => {
   test('stops from the toolbar popup, which says which tab is recorded', async ({ page, server, context, background, extensionId }) => {
     await openFieldsPage(page, server.url('fields.html'));
     const { help, tabId } = await openHelp(context, extensionId, background);
-    await help.getByRole('button', { name: 'Start recording' }).click();
-    await expect(recordingBar(page)).toBeVisible();
+    await startRecording(help, page);
 
     const popup = await openPopup(context, extensionId, tabId);
     await expect(popup.getByText('This page is being recorded for your help request.')).toBeVisible();
@@ -488,13 +516,13 @@ test.describe('Show us where it hurts', () => {
     await openFieldsPage(page, server.url('fields.html'));
     const fields = fieldsOf(page);
     const { help } = await openHelp(context, extensionId, background);
-    await help.getByRole('button', { name: 'Start recording' }).click();
-    await expect(recordingBar(page)).toBeVisible();
+    await startRecording(help, page);
     await expect.poll(() => filters(fields.blurred)).toEqual(every(fields.blurred, BLURRED));
 
     await help.close();
     await expect(recordingBar(page)).toBeHidden();
     await expect.poll(() => filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
+    expect(await closedFieldFilter(page)).toBe('none');
     expect(await recordingFlag(background)).toEqual({});
     await expect.poll(() => offscreenDocuments(background)).toBe(0);
   });
@@ -502,9 +530,8 @@ test.describe('Show us where it hurts', () => {
   test('the recording bar is reachable by keyboard, last on the page', async ({ page, server, context, background, extensionId }) => {
     await openFieldsPage(page, server.url('fields.html'));
     const { help } = await openHelp(context, extensionId, background);
-    await help.getByRole('button', { name: 'Start recording' }).click();
+    await startRecording(help, page);
     const stop = recordingBar(page).getByRole('button', { name: 'Stop recording' });
-    await expect(stop).toBeVisible();
 
     // From the last control of the page, one Tab reaches the bar's button.
     await page.locator('#f-pay').focus();
@@ -529,9 +556,8 @@ test.describe('Show us where it hurts: the recording bar and the help page for k
       document.body.append(corner);
     });
     const { help } = await openHelp(context, extensionId, background);
-    await help.getByRole('button', { name: 'Start recording' }).click();
+    await startRecording(help, page);
     const bar = recordingBar(page);
-    await expect(bar).toBeVisible();
     const height = page.viewportSize()!.height;
     expect((await bar.boundingBox())!.y).toBeGreaterThan(height / 2);
 

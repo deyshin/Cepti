@@ -7,8 +7,10 @@
 <!--
   A checkout page full of places to type: a name, an email address, a
   password, a country list, a gift note, an editable message, a site search
-  inside a shadow root, delivery instructions in a frame of this page, and
-  card fields in a frame from another site, as payment forms are.
+  inside a shadow root, a promo code inside a closed shadow root (the page's
+  own scripts cannot look in; it keeps the field in window.closedField so
+  tests can), delivery instructions in a frame of this page, and card fields
+  in a frame from another site, as payment forms are.
 
   While a help request records or pictures this page, every one of these is
   blurred except the password, which the add-on never touches. Buttons and
@@ -79,6 +81,7 @@
     <input type="hidden" name="cart" value="fernleaf-cart-1234">
     </div>
     <div class="col">
+    <fern-promo></fern-promo>
     <div class="field">
       <iframe id="f-instructions" title="Delivery instructions" srcdoc="<!doctype html><html lang=en><meta charset=utf-8><style>body{margin:8px;font:16px/1.5 Georgia,serif}textarea{font:inherit;width:100%}</style><label for=i>Delivery instructions</label><textarea id=i rows=2>Leave it with the neighbor at number 12.</textarea></html>"></iframe>
     </div>
@@ -105,6 +108,25 @@
       input.id = 'q';
       input.value = 'mystery novels';
       root.append(style, label, input);
+    }
+  });
+
+  // A promo code box in a closed shadow root: no script outside it can reach in.
+  customElements.define('fern-promo', class extends HTMLElement {
+    connectedCallback() {
+      if (this.promo) return;
+      const root = this.attachShadow({ mode: 'closed' });
+      const style = document.createElement('style');
+      style.textContent = ':host{display:grid;gap:4px;margin-bottom:12px}input{font:16px/1.5 Georgia,serif;padding:8px;border:1px solid #5f6b61;border-radius:6px}';
+      const label = document.createElement('label');
+      label.htmlFor = 'promo';
+      label.textContent = 'Promo code';
+      const input = document.createElement('input');
+      input.id = 'promo';
+      input.value = 'BOOKWORM10';
+      root.append(style, label, input);
+      this.promo = input;
+      window.closedField = input;
     }
   });
 

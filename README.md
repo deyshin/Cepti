@@ -258,11 +258,11 @@ name is written, and `npm run lint` keeps it that way. Stored settings are not a
 - The look-alike check uses a short bundled list of well-known sites and a short list of
   two-part endings (`co.uk`), not the full Public Suffix List.
 - Heuristics can be wrong. Every finding can be hidden, every fix undone, and a site paused.
-- Recording blurs fields it can see. It cannot see into closed shadow roots, and text boxes
-  drawn on a canvas (some online editors) are not fields to the browser. A frame that a page
-  adds while it is being recorded reads the "recording" flag before it blurs, a few
-  milliseconds in which it has usually drawn nothing yet. The requester checks the recording
-  before sending, and can trim or delete it.
+- Recording blurs what the browser knows as fields. Text drawn on a canvas (some online
+  editors) is not a field to the browser, so it is not blurred. A frame that a page adds
+  while it is being recorded reads the "recording" flag before it blurs, a few milliseconds
+  in which it has usually drawn nothing yet. The requester checks the recording before
+  sending, and can trim or delete it.
 
 ## Dependencies
 
@@ -320,8 +320,8 @@ recording or a picture of the page if you like. Chrome (and other Chromium brows
    address (no query string or fragment) and your browser filled in; change anything.
 2. Optionally **record the page**: its tab only, picture only (no sound), up to 3 minutes.
    Text boxes on the page are blurred while it records, in every frame of the page (payment
-   forms framed from another site too) and in open shadow roots. Password fields are never
-   touched. A bar at the bottom of the page shows the time and has a Stop button; the popup
+   forms framed from another site too) and in shadow roots, closed ones included. Password
+   fields are never touched. A bar at the bottom of the page shows the time and has a Stop button; the popup
    and `Alt+Shift+S` stop it too. When the tab loads a new page, the recording pauses until
    that page's fields are blurred. Screen reader speech is not in the recording.
 3. **Check it.** The help page plays the recording back and lets you trim it, in one-second
