@@ -261,7 +261,8 @@ button {
   background: var(--accent);
   color: var(--on-accent);
 }
-.btn[disabled] {
+.btn[disabled],
+.btn[aria-disabled="true"] {
   cursor: not-allowed;
   border-style: dashed;
   background: var(--surface-alt);
@@ -440,7 +441,7 @@ button {
     box-shadow: none;
   }
   .btn-primary { border-color: Highlight; }
-  .btn[disabled] { border-color: GrayText; color: GrayText; }
+  .btn[disabled], .btn[aria-disabled="true"] { border-color: GrayText; color: GrayText; }
   .badge:focus-visible, .launcher:focus-visible,
   .panel :focus-visible, .banner :focus-visible {
     outline: 3px solid Highlight;

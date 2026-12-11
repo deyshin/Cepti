@@ -843,7 +843,10 @@ export class HelpPage {
 
   private setSending(sending: boolean): void {
     this.sending = sending;
-    this.sendButton.disabled = sending;
+    // aria-disabled, not disabled: a disabled button drops the keyboard focus to the page.
+    // submit() ignores presses while sending.
+    if (sending) this.sendButton.setAttribute('aria-disabled', 'true');
+    else this.sendButton.removeAttribute('aria-disabled');
     this.sendButton.textContent = sending ? S.sending : S.send;
     if (!sending) this.sendStatus.textContent = '';
     this.refreshRecordControls();
