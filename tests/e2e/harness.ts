@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
@@ -19,6 +20,16 @@ const EXTENSION_DIR = join(ROOT, '.output', 'chrome-mv3');
 const FIXTURES_DIR = join(ROOT, 'fixtures');
 
 export const EXTENSION_OUTPUT = EXTENSION_DIR;
+
+/**
+ * The id Chromium gives the unpacked extension. It comes from the folder's
+ * absolute path, so it is known before the browser starts: the first 16 bytes
+ * of the path's SHA-256, written with the letters a to p for 0 to f.
+ */
+export function unpackedExtensionId(dir = EXTENSION_DIR): string {
+  const hex = createHash('sha256').update(realpathSync(dir)).digest('hex').slice(0, 32);
+  return [...hex].map((digit) => String.fromCharCode(97 + Number.parseInt(digit, 16))).join('');
+}
 
 /** Hostnames that resolve to the local fixture server inside the test browser. */
 export const MAPPED_HOSTS = [
@@ -69,6 +80,16 @@ async function startServer(): Promise<{ server: Server; port: number }> {
   return { server, port: address.port };
 }
 
+interface Options {
+  /**
+   * Lets the extension record and picture any tab, as if its toolbar button
+   * had been pressed there. Playwright cannot press the toolbar button, so the
+   * help tests start the browser with its switch for allowing one extension
+   * to capture tabs (`--allowlisted-extension-id`). Off for every other test.
+   */
+  allowCapture: boolean;
+}
+
 interface Fixtures {
   context: BrowserContext;
   page: Page;
@@ -80,7 +101,9 @@ interface Fixtures {
   requests: string[];
 }
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures & Options>({
+  allowCapture: [false, { option: true }],
+
   server: async ({}, use) => {
     const { server, port } = await startServer();
     await use({
@@ -97,7 +120,7 @@ export const test = base.extend<Fixtures>({
     await use([]);
   },
 
-  context: async ({ requests }, use) => {
+  context: async ({ requests, allowCapture }, use) => {
     if (!existsSync(join(EXTENSION_DIR, 'manifest.json'))) {
       throw new Error(`No built extension at ${EXTENSION_DIR}. Run "npm run build" first (npm run test:e2e does).`);
     }
@@ -111,6 +134,7 @@ export const test = base.extend<Fixtures>({
         `--load-extension=${EXTENSION_DIR}`,
         '--no-proxy-server',
         `--host-resolver-rules=${MAPPED_HOSTS.map((host) => `MAP ${host} 127.0.0.1`).join(', ')}`,
+        ...(allowCapture ? [`--allowlisted-extension-id=${unpackedExtensionId()}`] : []),
       ],
     });
     context.on('request', (request) => requests.push(request.url()));
@@ -123,8 +147,12 @@ export const test = base.extend<Fixtures>({
     await use(worker);
   },
 
-  extensionId: async ({ background }, use) => {
-    await use(new URL(background.url()).host);
+  extensionId: async ({ background, allowCapture }, use) => {
+    const id = new URL(background.url()).host;
+    if (allowCapture && id !== unpackedExtensionId()) {
+      throw new Error(`The extension loaded as ${id}, not ${unpackedExtensionId()}: capture was allowed for the wrong id.`);
+    }
+    await use(id);
   },
 
   page: async ({ context, background: _background }, use) => {

@@ -254,6 +254,9 @@ async function resume(tabId: number): Promise<void> {
   await sendOffscreen({ target: 'offscreen', type: 'offscreen-resume' });
   // A new page resets the toolbar badge.
   await setBadge(tabId, BADGE_RECORDING, BADGE_RECORDING_COLOR);
+  // The new page's bar may have shown "Paused" before this; it says "Recording" again.
+  // (If the page has no bar yet, it asks when it is ready.)
+  await sendBar(tabId, await recordStatus(tabId));
 }
 
 /** The help page in `helpTabId` no longer wants its recording (deleted, or the tab closed). */

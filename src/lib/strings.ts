@@ -141,8 +141,8 @@ export const STRINGS = {
           'It stores four things, in this browser only: your settings; the sites you paused or asked not to be warned about; reports you chose to save; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
         ]
       : [
-          `${product} works fully on your device. It has no analytics, no telemetry and no account.`,
-          `It uses the network for one thing: a help request you send with “Show us where it hurts”. Then it sends ${practice} what you wrote, and the pictures or recording you chose to add, and nothing else.`,
+          `${product} checks pages fully on your device. It has no analytics, no telemetry and no account.`,
+          `It uses the network for one thing: a help request you send with “Show us where it hurts”. Then it sends ${practice} your answers on the help form, and the pictures or recording you chose to add, and nothing else.`,
           'It can take a picture of a tab or record it only when you ask, and only after you pressed its toolbar button on that tab. While it does, text boxes on that page are blurred. A recording stays in memory until you send it or delete it.',
           'It never reads what you type into websites, and it never touches password fields.',
           'It stores these things, in this browser only: your settings; the sites you paused or asked not to be warned about; reports you chose to save; while a tab is recorded, which tab it is; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
@@ -209,6 +209,8 @@ export const HELP_STRINGS = {
     `Recording. The page is open in its tab: show us the problem there. When you're done, press Stop recording at the bottom of the page${shortcut ? `, or press ${shortcut}` : ''}.`,
   recordNoPermission: (product: string) =>
     `To record, go to the page, press the ${product} button in your browser's toolbar, and choose Show us where it hurts. You'll come back here. Then press Start recording again.`,
+  pictureNoPermission: (product: string) =>
+    `To take a picture, go to the page, press the ${product} button in your browser's toolbar, and choose Show us where it hurts. You'll come back here. Then press Take a picture of the page again.`,
   recordBusy: 'Another recording or picture is in progress. Finish it first.',
   recordUnsupported: "This browser can't record pages. You can take a picture instead.",
   recordTabGone: (product: string) =>

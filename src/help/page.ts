@@ -882,7 +882,7 @@ export class HelpPage {
     const product = this.options.product;
     switch (reason) {
       case 'no-permission':
-        return S.recordNoPermission(product);
+        return what === 'record' ? S.recordNoPermission(product) : S.pictureNoPermission(product);
       case 'busy':
         return S.recordBusy;
       case 'unsupported':

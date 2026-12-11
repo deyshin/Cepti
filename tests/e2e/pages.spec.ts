@@ -151,8 +151,10 @@ test.describe('options page', () => {
 
     const options = await openOptions(context, extensionId);
     const privacy = options.getByRole('region', { name: 'Privacy' });
-    await expect(privacy.getByText('It makes no network requests', { exact: false })).toBeVisible();
-    await expect(privacy.getByText('It never reads what you type, and it never touches password fields.')).toBeVisible();
+    // The Chrome build: the network is used for a help request the user sends, and for nothing else.
+    await expect(privacy.getByText('checks pages fully on your device. It has no analytics, no telemetry and no account.', { exact: false })).toBeVisible();
+    await expect(privacy.getByText('It uses the network for one thing: a help request you send', { exact: false })).toBeVisible();
+    await expect(privacy.getByText('It never reads what you type into websites, and it never touches password fields.')).toBeVisible();
     await expect(privacy.getByText(/^\d+ timers? (is|are) remembered right now\.$/)).toBeVisible();
 
     await privacy.getByRole('button', { name: 'Forget remembered timers' }).click();
