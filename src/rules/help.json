@@ -31,7 +31,7 @@
   ],
   "builderChoices": [
     { "id": "private", "label": "Yes, privately, without my name" },
-    { "id": "contact", "label": "Yes, and they can contact me too" },
+    { "id": "contact", "label": "Yes, and the team can contact me too" },
     { "id": "none", "label": "No, just add it to the Conditions board" }
   ],
   "creditChoices": [
