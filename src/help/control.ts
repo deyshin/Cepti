@@ -374,7 +374,7 @@ async function ensureOffscreen(): Promise<void> {
     .createDocument({
       url: OFFSCREEN_PATH,
       reasons: ['USER_MEDIA'],
-      justification: 'Records or takes a picture of the tab the user chose, for their help request.',
+      justification: 'Records or takes a picture of the tab the user chose, for a help request.',
     })
     .catch(async (error: unknown) => {
       // Two requests at once: the other one made it.
