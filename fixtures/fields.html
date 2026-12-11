@@ -20,10 +20,13 @@
   body { margin: 0; font: 16px/1.5 Georgia, "Times New Roman", serif; background: #fbfaf7; color: #1f2a24; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid #c9d1c8; }
   header strong { font-size: 22px; }
-  main { max-width: 720px; margin: 0 auto; padding: 8px 24px 120px; }
-  h1 { font-size: 28px; margin: 16px 0; }
-  .field { display: grid; gap: 4px; margin-bottom: 14px; }
-  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+  main { max-width: 1100px; margin: 0 auto; padding: 0 24px 120px; }
+  h1 { font-size: 28px; margin: 12px 0; }
+  /* Two columns, so every field fits in one screen (the tests record one screen). */
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 0 40px; align-items: start; }
+  .col { min-width: 0; }
+  .field { display: grid; gap: 4px; margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 12px; }
   input:not([type="checkbox"]), select, textarea, .editable { font: inherit; padding: 8px; border: 1px solid #5f6b61; border-radius: 6px; background: #fff; color: inherit; }
   .editable { min-height: 44px; }
   iframe { width: 100%; border: 1px solid #c9d1c8; border-radius: 8px; background: #fff; }
@@ -40,6 +43,7 @@
 <main>
   <h1>Checkout</h1>
   <form id="checkout" action="#">
+    <div class="col">
     <div class="field">
       <label for="f-name">Full name</label>
       <input id="f-name" name="name" autocomplete="name" value="Sam Rivera">
@@ -73,6 +77,8 @@
       <label for="f-gift">This order is a gift</label>
     </div>
     <input type="hidden" name="cart" value="fernleaf-cart-1234">
+    </div>
+    <div class="col">
     <div class="field">
       <iframe id="f-instructions" title="Delivery instructions" srcdoc="<!doctype html><html lang=en><meta charset=utf-8><style>body{margin:8px;font:16px/1.5 Georgia,serif}textarea{font:inherit;width:100%}</style><label for=i>Delivery instructions</label><textarea id=i rows=2>Leave it with the neighbor at number 12.</textarea></html>"></iframe>
     </div>
@@ -80,6 +86,7 @@
       <iframe id="f-card" title="Card details"></iframe>
     </div>
     <button type="button" class="pay" id="f-pay">Pay $24.00</button>
+    </div>
   </form>
 </main>
 <script>

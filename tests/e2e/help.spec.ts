@@ -208,6 +208,48 @@ function readWebm(bytes: Uint8Array): WebmSummary {
   };
 }
 
+type Region = { x: number; y: number; width: number; height: number };
+
+/**
+ * Runs in the help page: draws the preview at `time` and measures, in each
+ * region, how much neighboring pixels differ (the mean step in brightness).
+ * Text has sharp steps; blurred text has almost none.
+ */
+async function sharpnessAt(video: HTMLVideoElement, { time, regions }: { time: number; regions: Record<string, Region> }) {
+  await new Promise<void>((resolve) => {
+    video.addEventListener('seeked', () => resolve(), { once: true });
+    video.currentTime = time;
+  });
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 1000);
+    video.requestVideoFrameCallback(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(video, 0, 0);
+  const out: Record<string, number> = {};
+  for (const [name, r] of Object.entries(regions)) {
+    const { data } = context.getImageData(r.x, r.y, r.width, r.height);
+    const lum = (i: number) => 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
+    let sum = 0;
+    let count = 0;
+    for (let y = 0; y < r.height; y += 1) {
+      for (let x = 1; x < r.width; x += 1) {
+        const i = (y * r.width + x) * 4;
+        sum += Math.abs(lum(i) - lum(i - 4));
+        count += 1;
+      }
+    }
+    out[name] = sum / count;
+  }
+  return out as Record<'label' | 'password' | 'name' | 'email' | 'note' | 'card number', number>;
+}
+
 // ── Tests ────────────────────────────────────────────────────────────────
 
 test.describe('Show us where it hurts', () => {
@@ -326,6 +368,57 @@ test.describe('Show us where it hurts', () => {
       channel: 'extension',
       recording: RECORDING_ID,
     });
+  });
+
+  test('the recording itself never shows what is in a field, from its first frame to its last', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+  }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    // Where words are drawn, in page pixels (the recording is the tab at its own size):
+    // labels stay sharp; what is in the fields must not be.
+    const box = async (selector: string, frame?: string) => {
+      const scope = frame ? page.frameLocator(frame) : page;
+      const b = (await scope.locator(selector).boundingBox())!;
+      // The text inside a field starts after its padding; stay within the field's middle.
+      return { x: Math.round(b.x + 6), y: Math.round(b.y + b.height * 0.25), width: Math.round(Math.min(b.width - 12, 160)), height: Math.round(b.height * 0.5) };
+    };
+    const regions = {
+      label: await box('label[for="f-name"]'),
+      // Never blurred: its dots are the check that sharp marks in a field do show up.
+      password: await box('#f-password'),
+      name: await box('#f-name'),
+      email: await box('#f-email'),
+      note: await box('#f-note'),
+      // Playwright gives boxes in a frame in the page's pixels already.
+      'card number': await box('#card-number', '#f-card'),
+    };
+    const { help } = await openHelp(context, extensionId, background);
+    await help.getByRole('button', { name: 'Start recording' }).click();
+    await expect(recordingBar(page)).toBeVisible();
+    await page.waitForTimeout(2000);
+    await recordingBar(page).getByRole('button', { name: 'Stop recording' }).click();
+    const video = help.locator('#preview-video');
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+    const [duration, width, height] = await video.evaluate((v: HTMLVideoElement) => [v.duration, v.videoWidth, v.videoHeight]);
+    // Every region is on screen, so in the recording.
+    for (const [name, r] of Object.entries(regions)) {
+      expect(r.x + r.width <= width && r.y + r.height <= height && r.width > 20 && r.height > 5, `${name} is on screen`).toBe(true);
+    }
+
+    for (const time of [0, duration / 2, Math.max(0, duration - 0.2)]) {
+      const sharpness = await video.evaluate(sharpnessAt, { time, regions });
+      if (process.env.SHOW_SHARPNESS) console.log(time.toFixed(2), JSON.stringify(sharpness));
+      // Words on the page, and the password's dots: edges. Words in fields: none left.
+      expect(sharpness.label, `label at ${time.toFixed(1)} s`).toBeGreaterThan(8);
+      expect(sharpness.password, `password dots at ${time.toFixed(1)} s`).toBeGreaterThan(sharpness.label / 4);
+      for (const field of ['name', 'email', 'note', 'card number'] as const) {
+        expect(sharpness[field], `${field} at ${time.toFixed(1)} s`).toBeLessThan(sharpness.label / 4);
+      }
+    }
   });
 
   test('takes a picture of the page with its fields blurred, and sends it without a recording', async ({
