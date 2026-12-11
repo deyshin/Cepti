@@ -1,11 +1,13 @@
 import { browser } from 'wxt/browser';
 import { PRODUCT_NAME } from '@/brand';
 import { loadSettings, onSettingsChanged, updateSettings } from '@/lib/ext-storage';
-import { isPageState, type ContentRequest, type PageState } from '@/lib/messages';
+import { HELP_AVAILABLE } from '@/help/available';
+import { isPageState, isRecordStatus, type ContentRequest, type HelpRequest, type PageState } from '@/lib/messages';
 import { withHost, type Settings } from '@/lib/settings';
 import { STRINGS as S } from '@/lib/strings';
 import { createFindingItem, findingsSignature } from '@/overlay/finding-item';
 import { detectorMetas, loadRules } from '@/rules';
+import { loadHelpRules } from '@/rules/help';
 import { renderDetectorToggles, syncDetectorToggles } from '@/ui/detector-toggles';
 import { adoptPageStyles } from '@/ui/page-styles';
 
@@ -39,6 +41,12 @@ const ui = {
   detectorsSummary: byId('detectors-summary'),
   detectors: byId('detectors'),
   onDevice: byId('on-device'),
+  helpSection: byId('help-section'),
+  helpHeading: byId('help-heading'),
+  helpHint: byId('help-hint'),
+  helpOpen: byId<HTMLButtonElement>('help-open'),
+  recordingStatus: byId('recording-status'),
+  recordStop: byId<HTMLButtonElement>('record-stop'),
   report: byId<HTMLButtonElement>('report'),
   openSettings: byId<HTMLButtonElement>('open-settings'),
 };
@@ -173,6 +181,41 @@ function wire(settings: Settings): void {
   });
 }
 
+// --- Show us where it hurts ---------------------------------------------------
+
+function tellBackground(message: HelpRequest): Promise<unknown> {
+  return browser.runtime.sendMessage(message).catch(() => null);
+}
+
+/** Shows whether a tab is being recorded for a help request, with a way to stop. */
+async function refreshRecording(): Promise<void> {
+  const status = await tellBackground({ type: 'help-record-status' });
+  const recording = isRecordStatus(status) && status.recording;
+  const text = !recording ? '' : status.tabId === tabId ? S.popupRecording : S.popupRecordingElsewhere;
+  if (ui.recordingStatus.textContent !== text) ui.recordingStatus.textContent = text;
+  ui.recordingStatus.hidden = !recording;
+  ui.recordStop.hidden = !recording;
+}
+
+function wireHelp(): void {
+  if (!HELP_AVAILABLE) return;
+  ui.helpSection.hidden = false;
+  ui.helpHeading.textContent = S.popupHelp;
+  ui.helpOpen.textContent = S.popupHelp;
+  ui.helpHint.textContent = S.popupHelpHint(loadHelpRules().practice);
+  ui.recordStop.textContent = S.popupStopRecording;
+  ui.helpOpen.addEventListener('click', () => {
+    if (tabId === null) return;
+    // Pressing the toolbar button also lets the help page record this tab (activeTab).
+    void tellBackground({ type: 'help-open', tabId }).then(() => {
+      if (!new URLSearchParams(location.search).has('tabId')) window.close();
+    });
+  });
+  ui.recordStop.addEventListener('click', () => {
+    void tellBackground({ type: 'help-record-stop' }).then(() => refreshRecording());
+  });
+}
+
 /** The content script reacts to a settings change a moment later. Ask it again then. */
 function refreshSoon(): void {
   setTimeout(() => void refresh(), 250);
@@ -189,16 +232,20 @@ async function main(): Promise<void> {
   ui.pageHeading.textContent = S.popupPageHeading;
   ui.status.textContent = S.popupChecking;
   ui.detectorsSummary.textContent = S.detectorsHeading;
-  ui.onDevice.textContent = S.onDevice;
+  ui.onDevice.textContent = HELP_AVAILABLE ? S.onDeviceHelp : S.onDevice;
   ui.openSettings.textContent = S.settings;
   ui.report.textContent = S.reportOpen;
 
   const [settings, id] = await Promise.all([loadSettings(), findTab()]);
   tabId = id;
   wire(settings);
-  await refresh();
+  wireHelp();
+  await Promise.all([refresh(), HELP_AVAILABLE ? refreshRecording() : undefined]);
   // Pages change (timers tick, pop-ups appear). Keep the list current while the popup is open.
-  setInterval(() => void refresh(), REFRESH_MS);
+  setInterval(() => {
+    void refresh();
+    if (HELP_AVAILABLE) void refreshRecording();
+  }, REFRESH_MS);
 }
 
 void main();

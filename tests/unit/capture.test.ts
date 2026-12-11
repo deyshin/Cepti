@@ -260,10 +260,17 @@ async function load(blob: Blob): Promise<HTMLVideoElement> {
 }
 
 async function colorAt(video: HTMLVideoElement, seconds: number): Promise<[number, number, number]> {
+  // Wait for the seek and for the new frame to be shown: right after 'seeked'
+  // a busy browser can still be showing the old one.
+  const shown = new Promise<void>((resolve) => {
+    video.requestVideoFrameCallback(() => resolve());
+    setTimeout(resolve, 1000);
+  });
   await new Promise<void>((resolve) => {
     video.addEventListener('seeked', () => resolve(), { once: true });
     video.currentTime = seconds;
   });
+  await shown;
   const canvas = document.createElement('canvas');
   canvas.width = 16;
   canvas.height = 16;

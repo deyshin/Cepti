@@ -1,12 +1,24 @@
 import { browser } from 'wxt/browser';
 import { Controller } from '@/content/controller';
-import { loadSettings, loadTimerStore, onSettingsChanged, saveReport, updateSettings } from '@/lib/ext-storage';
-import { isContentRequest, type BackgroundRequest } from '@/lib/messages';
+import { HELP_AVAILABLE } from '@/help/available';
+import {
+  loadRecordingFlag,
+  loadSettings,
+  loadTimerStore,
+  onRecordingFlagChanged,
+  onSettingsChanged,
+  saveReport,
+  updateSettings,
+} from '@/lib/ext-storage';
+import { isBarRequest, isContentRequest, isRecordStatus, type BackgroundRequest, type HelpRequest } from '@/lib/messages';
 import { withHost } from '@/lib/settings';
+import { RecordingBar } from '@/overlay/recording-bar';
 import { downloadJson } from '@/report/download';
+import { addressOf } from '@/report/redact';
 import { startRecorder } from '@/report/recorder';
 import { lightCopy, reportFileName } from '@/report/report';
 import { loadRules } from '@/rules';
+import { loadRecordingRules } from '@/rules/help';
 
 /**
  * Content script: the glue between the page controller and the extension.
@@ -94,17 +106,47 @@ export default defineContentScript({
           break;
       }
       // Every request answers with the page's state after the action.
-      sendResponse(controller.getState());
+      // The address (no query string, no fragment) starts a help request's "where".
+      sendResponse({ ...controller.getState(), address: addressOf(document) });
     };
+
+    // "Show us where it hurts": the bar shown while this tab is recorded.
+    const bar = new RecordingBar(document, {
+      onStop: () => {
+        browser.runtime.sendMessage({ type: 'help-record-stop' } satisfies HelpRequest).catch(() => undefined);
+      },
+      warnSecondsLeft: loadRecordingRules().warnSecondsLeft,
+    });
+    const onBar = (message: unknown, _sender: unknown, sendResponse: (response?: unknown) => void): undefined => {
+      if (!isBarRequest(message)) return;
+      if (message.status?.recording) bar.show(message.status);
+      else bar.hide();
+      sendResponse(true);
+    };
+    // A page that opens while its tab is recorded shows the bar again.
+    void loadRecordingFlag()
+      .then(async (flag) => {
+        if (!HELP_AVAILABLE || !flag || ctx.isInvalid) return;
+        const status: unknown = await browser.runtime.sendMessage({ type: 'help-record-status' } satisfies HelpRequest);
+        if (isRecordStatus(status) && status.recording && status.thisTab) bar.show(status);
+      })
+      .catch(() => undefined);
+    const stopWatchingRecording = onRecordingFlagChanged((flag) => {
+      if (!flag) bar.hide();
+    });
 
     const stopWatchingSettings = onSettingsChanged((next) => controller.setSettings(next));
     browser.runtime.onMessage.addListener(onMessage);
+    browser.runtime.onMessage.addListener(onBar);
     controller.start();
 
     // The extension was updated or switched off: hand the page back.
     ctx.onInvalidated(() => {
       stopWatchingSettings();
+      stopWatchingRecording();
       browser.runtime.onMessage.removeListener(onMessage);
+      browser.runtime.onMessage.removeListener(onBar);
+      bar.hide();
       controller.stop();
     });
   },

@@ -33,8 +33,11 @@ const rules = [
   },
   {
     id: 'no-network',
-    why: 'Phase 1 makes no network calls. All detection is on-device.',
+    why:
+      'All detection is on-device. The only network code is src/help/client.ts, which sends a help request ' +
+      'when the user presses Send on the help page.',
     pattern: /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bsendBeacon\b|\bEventSource\b|\bimportScripts\b/,
+    except: /^src\/help\/client\.ts$/,
   },
   {
     id: 'no-remote-code',
@@ -55,7 +58,8 @@ const rules = [
     id: 'no-typed-values',
     why: 'Never read what the user typed. Use buttonLabel() in src/lib/dom.ts for button captions.',
     pattern: /\.value\b/,
-    only: /^src\/(detectors|overlay|fixes|content|entrypoints\/content)\//,
+    // The help page (src/help, src/entrypoints/help) reads its own form: words the user writes to send.
+    only: /^src\/(detectors|overlay|fixes|content|capture|entrypoints\/content|entrypoints\/fields)/,
   },
   {
     // Node's types are installed for the config files and end-to-end specs, and

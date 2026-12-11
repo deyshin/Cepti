@@ -1,0 +1,26 @@
+{
+  "maxSeconds": 180,
+  "maxBytes": 100000000,
+  "maxWidth": 1920,
+  "maxHeight": 1080,
+  "frameRate": 15,
+  "keyFrameSeconds": 1,
+  "bitrate": 2000000,
+  "codecs": ["vp8", "vp09.00.40.08"],
+  "warnSecondsLeft": 30,
+  "resumeAfterSeconds": 3,
+  "blur": {
+    "radius": "0.45em",
+    "minRadiusPx": 6,
+    "fields": [
+      "input:not([type=hidden]):not([type=password]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=image]):not([type=range]):not([type=color])",
+      "textarea",
+      "select",
+      "[contenteditable]:not([contenteditable=false])",
+      "[role=textbox]",
+      "[role=searchbox]",
+      "[role=combobox]",
+      "[role=spinbutton]"
+    ]
+  }
+}

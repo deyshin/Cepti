@@ -21,4 +21,9 @@ export const STORAGE_KEYS = {
   settings: `${NS}:settings`,
   timers: `${NS}:timers`,
   reports: `${NS}:reports`,
+  /** Set only while a tab is being recorded for a help request. */
+  recording: `${NS}:recording`,
 } as const;
+
+/** Tag name of the "Recording" bar's host element. */
+export const RECORDING_BAR_TAG = `${NS}-recording-bar`;
