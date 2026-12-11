@@ -4,7 +4,7 @@ import { child, childrenOf, floatOf, parseEbml, textOf, uintOf } from '../unit/h
 import { activeTabId, expect, openPopup, test, toolbarBadge } from './harness';
 
 /**
- * "Show us where it hurts" with the real extension: the help form in the
+ * "Report issue" with the real extension: the help form in the
  * toolbar popup, the field blur on a real page (frames, a frame from another
  * site, a shadow root), the recorder, the recording bar, the request kept
  * while the popup is closed, the upload and the intake request.
@@ -144,8 +144,8 @@ async function openHelp(context: BrowserContext, extensionId: string, background
   // skips a size the page has already, hence the step.)
   await page.setViewportSize({ width: 1279, height: 800 });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await help.getByRole('button', { name: 'Show us where it hurts' }).click();
-  await expect(help.getByRole('heading', { level: 2, name: 'Show us where it hurts' })).toBeFocused();
+  await help.getByRole('button', { name: 'Report issue' }).click();
+  await expect(help.getByRole('heading', { level: 2, name: 'Report an issue' })).toBeFocused();
   await expect(help.getByRole('button', { name: 'Send request' })).toBeVisible();
   return { help, tabId };
 }
@@ -294,7 +294,7 @@ async function sharpnessAt(video: HTMLVideoElement, { time, regions }: { time: n
 
 // ── Tests ────────────────────────────────────────────────────────────────
 
-test.describe('Show us where it hurts', () => {
+test.describe('Report issue', () => {
   test.use({ allowCapture: true });
 
   test('records the page with its fields blurred, then sends exactly what the requester checked', async ({
@@ -424,7 +424,7 @@ test.describe('Show us where it hurts', () => {
     expect(receipt.sent).toEqual({ caseNumber: CASE_NUMBER, autoReply: 'no-email', email: '' });
     expect(receipt.answers.story).toBe('');
     await help.getByRole('button', { name: 'Done' }).click();
-    await expect(help.getByRole('button', { name: 'Show us where it hurts' })).toBeFocused();
+    await expect(help.getByRole('button', { name: 'Report issue' })).toBeFocused();
     expect(await kept(background)).toEqual({});
   });
 
@@ -551,7 +551,7 @@ test.describe('Show us where it hurts', () => {
     // Opened again, the popup is back on the form: the words, and the recording to check.
     // (Which of its headings has the focus depends on whether the popup that opened by itself took the recording first.)
     const again = await openPopup(context, extensionId, tabId);
-    await expect(again.getByRole('heading', { level: 2, name: 'Show us where it hurts' })).toBeVisible();
+    await expect(again.getByRole('heading', { level: 2, name: 'Report an issue' })).toBeVisible();
     await expect(again.getByLabel('What went wrong? (required)')).toHaveValue(STORY);
     await expect(again.getByRole('heading', { name: 'Your recording' })).toBeVisible();
     await expect.poll(() => again.locator('#preview-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
@@ -559,12 +559,12 @@ test.describe('Show us where it hurts', () => {
 
     // Back to the findings: the request waits there, unsent.
     await again.getByRole('button', { name: 'Back to the findings' }).click();
-    await expect(again.getByRole('button', { name: 'Continue your help request' })).toBeFocused();
-    await expect(again.getByText('Your help request is not sent yet.')).toBeVisible();
+    await expect(again.getByRole('button', { name: 'Continue your request' })).toBeFocused();
+    await expect(again.getByText('Your request is not sent yet.')).toBeVisible();
     const later = await openPopup(context, extensionId, tabId);
     await expect(later.getByRole('status').first()).not.toHaveText('Checking this page…');
-    await expect(later.getByRole('button', { name: 'Continue your help request' })).toBeVisible();
-    await later.getByRole('button', { name: 'Continue your help request' }).click();
+    await expect(later.getByRole('button', { name: 'Continue your request' })).toBeVisible();
+    await later.getByRole('button', { name: 'Continue your request' }).click();
     await expect(later.getByLabel('What went wrong? (required)')).toHaveValue(STORY);
   });
 
@@ -647,7 +647,7 @@ test.describe('Show us where it hurts', () => {
 
     await help.getByRole('button', { name: 'Delete this request' }).click();
     await help.getByRole('button', { name: 'Yes, delete' }).click();
-    await expect(help.getByRole('button', { name: 'Show us where it hurts' })).toBeFocused();
+    await expect(help.getByRole('button', { name: 'Report issue' })).toBeFocused();
     await expect(recordingBar(page)).toBeHidden();
     await expect.poll(() => filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
     expect(await closedFieldFilter(page)).toBe('none');
@@ -671,7 +671,7 @@ test.describe('Show us where it hurts', () => {
   });
 });
 
-test.describe('Show us where it hurts: the recording bar and the help form for keyboard and screen', () => {
+test.describe('Report issue: the recording bar and the help form for keyboard and screen', () => {
   test.use({ allowCapture: true });
 
   test('the recording bar moves out of the way of what the keyboard is on', async ({ page, server, context, background, extensionId }) => {
@@ -765,7 +765,7 @@ test.describe('Show us where it hurts: the recording bar and the help form for k
   });
 });
 
-test.describe('Show us where it hurts, without the toolbar button', () => {
+test.describe('Report issue, without the toolbar button', () => {
   test('asks the requester to press the toolbar button before it records or takes a picture', async ({
     page,
     server,

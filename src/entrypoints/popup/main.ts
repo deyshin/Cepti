@@ -13,7 +13,7 @@ import { adoptPageStyles } from '@/ui/page-styles';
 
 /**
  * Toolbar popup: the findings for the current tab, "Fix all", "Pause on this
- * site", and, in Chromium builds, "Show us where it hurts", whose form opens
+ * site", and, in Chromium builds, "Report issue", whose form opens
  * in the popup itself (`help-form.ts`).
  *
  * The findings come from the tab's content script, and every action on them
@@ -190,7 +190,7 @@ function showView(next: 'findings' | 'help'): void {
   ui.helpView.hidden = next !== 'help';
 }
 
-// --- Show us where it hurts (Chromium builds) --------------------------------
+// --- Report issue (Chromium builds) -------------------------------------------
 
 /** Unsent help requests, kept while the popup is closed. */
 const drafts = import.meta.env.HELP ? sessionDrafts() : null;
@@ -208,7 +208,7 @@ async function recordStatus(): Promise<RecordStatus | null> {
   return isRecordStatus(status) ? status : null;
 }
 
-/** "Show us where it hurts", or "Continue your help request" when one is under way. */
+/** "Report issue", or "Continue your request" when one is under way. */
 function refreshHelpEntry(): void {
   const started = helpPanel ? helpPanel.started : draftKept;
   ui.helpOpen.textContent = started ? S.popupHelpContinue : S.popupHelp;

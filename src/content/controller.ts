@@ -241,7 +241,7 @@ export class Controller {
     this.overlay?.togglePanel();
   }
 
-  /** Opens the "Report this page" form. Works on pages with no findings too. */
+  /** Opens the "Save a report" form. Works on pages with no findings too. */
   startReport(): boolean {
     if (!this.active) return false;
     this.ensureOverlay().update({ findings: this.views(), showBadges: this.settings.showBadges, banner: this.bannerFor(this.views()) });

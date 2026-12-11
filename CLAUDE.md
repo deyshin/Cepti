@@ -15,7 +15,7 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
 2. **Privacy.**
    - All detection on-device. No analytics, no telemetry.
    - **One way out to the network:** `src/help/client.ts`, called by the help form in the
-     toolbar popup ("Show us where it hurts") only after the requester presses Send request.
+     toolbar popup ("Report issue") only after the requester presses Send request.
      The popup loads that code only when the form opens (`src/entrypoints/popup/help-form.ts`).
      It talks to the
      practice's intake API in `src/rules/help.json`, and sends a recording to the one-time
@@ -69,9 +69,9 @@ src/
   fixes/                   applies and undoes FixActions
   overlay/                 shadow-DOM badges, side panel, lookalike banner, shared finding card
   content/controller.ts    runs detectors, re-runs on MutationObserver (debounced), drives the overlay
-  report/                  "Report this page": redaction, page snapshot, report builder, download
+  report/                  "Save a report": redaction, page snapshot, report builder, download
   capture/                 recording: field blur, tab stream, VP8 encoder, WebM writer, trim
-  help/                    "Show us where it hurts": the help form (panel.ts), its kept draft,
+  help/                    "Report issue": the help form (panel.ts), its kept draft,
                            answers, form data, network client, and the background worker's
                            part (control.ts)
   lib/                     shared helpers (dom, color, selector, text, hostname, settings, messages)
@@ -233,7 +233,7 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   numbers scrubbed), with an optional picture (`activeTab`) and an optional masked rrweb
   recording of the last moments (a setting, off by default, memory only). All of it is shown
   before saving, and it is saved as a JSON file and, without the two heavy parts, in local
-  storage. Sending is built for help requests only ("Show us where it hurts", `src/help/`,
-  Dan's decision, 2026-12-11). Still not to build without a decision: sending a "Report this
-  page" report anywhere.
+  storage. Sending is built for help requests only ("Report issue", `src/help/`,
+  Dan's decision, 2026-12-11). Still not to build without a decision: sending a report saved
+  with "Save a report" anywhere.
 - **Phase 4: attention tools** (infinite-scroll speed bump, usage counter).

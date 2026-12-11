@@ -110,7 +110,7 @@ export async function countTimerRecords(): Promise<number> {
 
 // --- saved reports -----------------------------------------------------------
 //
-// "Report this page" keeps the reports the user chose to save, newest last,
+// "Save a report" keeps the reports the user chose to save, newest last,
 // so they can be downloaded again from the options page. Never sent anywhere.
 
 export async function loadReports(): Promise<unknown[]> {

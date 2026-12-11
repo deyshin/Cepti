@@ -6,7 +6,7 @@ import { addressOf, scrubText, words } from './redact';
 import { snapshotElement, type SnapNode } from './snapshot';
 
 /**
- * "Report this page": a description of a confusing or deceptive screen that
+ * "Save a report": a description of a confusing or deceptive screen that
  * the user chooses to save. It is built on the device, shown to the user in
  * full before anything is kept, and saved only as a file and in this
  * browser's own storage. It is never sent anywhere.

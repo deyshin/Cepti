@@ -35,7 +35,7 @@ export type BackgroundRequest =
   /** Asks for a JPEG of the visible part of the sender's tab. Answered with a data URL or null. */
   | { type: 'capture-tab'; quality: number };
 
-// --- "Show us where it hurts" ----------------------------------------------
+// --- "Report issue" (help requests) ---------------------------------------
 //
 // The help form in the toolbar popup asks the background worker to record or
 // picture the tab the popup is for. The worker gets the browser's permission,

@@ -1,5 +1,5 @@
 /**
- * Rules for "Show us where it hurts": where help requests go, the choices the
+ * Rules for "Report issue": where help requests go, the choices the
  * form offers (they must match the intake API), limits, and how recordings are
  * made. Kept apart from the detector rules so the small content script that
  * blurs fields loads only what it needs.

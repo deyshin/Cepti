@@ -119,13 +119,13 @@ details.group[open] > summary { border-bottom: 1px solid var(--border); margin-b
 .popup .explain { margin-top: 4px; }
 .popup .excerpt { margin-top: 6px; }
 .popup .item .actions { margin-top: 8px; gap: 4px; }
-.popup .item .actions .btn:not(.btn-primary) {
+.popup .item .actions .btn:is([data-action="show"], [data-action="dismiss"]) {
   border-color: transparent;
   background: transparent;
   color: var(--accent);
   padding-inline: 8px;
 }
-.popup .item .actions .btn:not(.btn-primary):hover { background: var(--surface); }
+.popup .item .actions .btn:is([data-action="show"], [data-action="dismiss"]):hover { background: var(--surface); }
 .findings > .btn-quiet { margin-top: 6px; }
 .help-entry { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--border); }
 /* In reach while a long list scrolls under it. main.ts keeps what has focus clear of it (scroll-padding). */
@@ -151,7 +151,7 @@ details.group[open] > summary { border-bottom: 1px solid var(--border); margin-b
 .btn-large { min-height: 44px; padding: 10px 22px; font-size: 16px; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
-/* ---- "Show us where it hurts", in the popup ----------------------------- */
+/* ---- "Report issue": the help form, in the popup ------------------------- */
 
 .view-head { display: flex; align-items: center; gap: 4px; margin: -4px 0 0 -8px; }
 .view-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }

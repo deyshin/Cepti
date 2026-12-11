@@ -12,7 +12,7 @@ Its edge is deceptive *behavior*, not malware or antivirus.
 - Built by [a11ypract.org](https://a11ypract.org), an accessibility practice.
 
 Status: Phase 1 MVP. Thirteen detectors, an on-page overlay, a popup, and an options page.
-In Chrome, also "Show us where it hurts": a help request to the practice, with an optional
+In Chrome, also "Report issue": a help request to the practice, with an optional
 recording or picture of the page.
 
 ## What it detects
@@ -148,7 +148,7 @@ These are hard constraints, not goals. Tests fail if they are broken.
   3. for pages with sale timers: a short hash that stands for the page and timer, the
      seconds shown, and when. That is how a timer that starts over is spotted. Records
      expire after 24 hours and can be deleted from the options page.
-  4. reports you chose to save with "Report this page", until you delete them;
+  4. reports you chose to save with "Save a report", until you delete them;
   5. while a tab is recorded for a help request: which tab, and when it started. Gone when
      the recording stops. The recording itself is never stored: it stays in memory until it
      is sent or deleted, or its tab closes.
@@ -171,9 +171,9 @@ src/
   fixes/                   applies and undoes fixes
   overlay/                 shadow-DOM badges, side panel, look-alike banner, recording bar
   content/controller.ts    runs detectors, reconciles findings, drives the overlay
-  report/                  "Report this page": redaction, snapshot, report file
+  report/                  "Save a report": redaction, snapshot, report file
   capture/                 recording: field blur, tab stream, VP8 encoder, WebM writer, trim
-  help/                    "Show us where it hurts": the help form, its kept draft, form
+  help/                    "Report issue": the help form, its kept draft, form
                            rules, sending, and the background worker's part (control.ts)
   lib/                     dom, color, selector, text, hostname, punycode, settings, messages
   ui/                      shared pieces of the popup and options pages
@@ -278,7 +278,7 @@ decision first.
 ESLint is left out on purpose for now: its TypeScript support (`typescript-eslint`) does
 not accept TypeScript 7 yet. Strict `tsc` and the convention linter cover that ground.
 
-## Report this page
+## Save a report
 
 For pages that are deceptive, confusing or unclear, or where you could not do what you
 came to do. Open it from the toolbar button or from the list of findings.
@@ -314,12 +314,12 @@ leaves them out, because they are large.
 
 Not part of it yet: sending a report to anyone.
 
-## Show us where it hurts
+## Report issue
 
 Stuck on a page? Ask [Accessibility Practice](https://www.a11ypract.org) for help, with a
 recording or a picture of the page if you like. Chrome (and other Chromium browsers) only.
 
-1. On the page, press the toolbar button and choose **Show us where it hurts**. The form opens
+1. On the page, press the toolbar button and choose **Report issue**. The form opens
    in the popup: what went wrong, an optional recording or picture, and your email. The page's
    address (no query string or fragment) and your browser are filled in under **More
    choices**, with the rest of the web form's choices; change anything.
@@ -373,8 +373,8 @@ last step needs Xcode on a Mac and is untested.
 - **Phase 2: terms and conditions flag.** At sign-up, find the terms, summarize them with
   the browser's built-in model, check them against conditions the user sets, quote the
   clause that conflicts. General information, not legal advice.
-- **Phase 3: report an issue to a11ypract.** Partly built: "Show us where it hurts" sends a
-  help request with a reviewed, trimmed recording (Chrome). "Report this page" still saves a
+- **Phase 3: report an issue to a11ypract.** Partly built: "Report issue" sends a
+  help request with a reviewed, trimmed recording (Chrome). "Save a report" still saves a
   local JSON file only; sending those is not decided.
 - **Phase 4: attention tools.** An infinite-scroll speed bump and a usage counter.
 

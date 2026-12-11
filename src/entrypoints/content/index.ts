@@ -110,7 +110,7 @@ export default defineContentScript({
       sendResponse({ ...controller.getState(), address: addressOf(document) });
     };
 
-    // "Show us where it hurts" (Chromium builds): the bar shown while this tab is recorded.
+    // "Report issue" (Chromium builds): the bar shown while this tab is recorded.
     const stopRecordingBar = import.meta.env.HELP ? showRecordingBar(ctx) : () => undefined;
 
     const stopWatchingSettings = onSettingsChanged((next) => controller.setSettings(next));

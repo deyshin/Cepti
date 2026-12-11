@@ -20,7 +20,7 @@ import { loadRecordingRules } from '@/rules/help';
 import { removeDraftOf } from './session-drafts';
 
 /**
- * "Show us where it hurts", the background worker's part.
+ * "Report issue", the background worker's part.
  *
  * The requester fills in the help form in the toolbar popup. To record or
  * picture the tab, the popup asks here. This module gets the browser's

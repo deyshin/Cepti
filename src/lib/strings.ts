@@ -55,9 +55,9 @@ export const STRINGS = {
   saidBannerDismissed: 'Warning closed. It is still in the list of findings.',
   bannerNote: (product: string) => `${product} checked the address on your device. Nothing was sent anywhere.`,
 
-  // Report this page.
-  reportOpen: 'Report this page',
-  reportTitle: 'Report this page',
+  // Save a report (of this page, on this device).
+  reportOpen: 'Save a report',
+  reportTitle: 'Save a report of this page',
   reportIntro: 'Describe what was wrong here. The report is saved on your device only. Nothing is sent anywhere.',
   reportReasonLegend: 'What was wrong?',
   reportReasons: {
@@ -106,10 +106,10 @@ export const STRINGS = {
   detectorsHeading: 'What to look for',
   onDevice: 'Everything runs on your device. Nothing is sent anywhere.',
   onDeviceHelp: 'Everything runs on your device. Nothing is sent unless you send a help request.',
-  popupHelp: 'Show us where it hurts',
+  popupHelp: 'Report issue',
   popupHelpHint: (practice: string) => `Ask ${practice} for help with a problem on this page.`,
-  popupHelpContinue: 'Continue your help request',
-  popupHelpDraft: 'Your help request is not sent yet.',
+  popupHelpContinue: 'Continue your request',
+  popupHelpDraft: 'Your request is not sent yet.',
   popupRecording: 'This page is being recorded for your help request.',
   popupRecordingElsewhere: 'Another tab is being recorded for your help request.',
   popupRecordingStoppedElsewhere: 'Recording stopped. Your help request is on the tab you recorded.',
@@ -135,7 +135,7 @@ export const STRINGS = {
   optionsRemoved: (host: string) => `Removed ${host}.`,
   optionsSaved: 'Saved.',
   optionsPrivacyHeading: 'Privacy',
-  /** `practice` is null in builds without "Show us where it hurts". */
+  /** `practice` is null in builds without "Report issue". */
   optionsPrivacy: (product: string, practice: string | null) =>
     practice === null
       ? [
@@ -146,7 +146,7 @@ export const STRINGS = {
         ]
       : [
           `${product} checks pages fully on your device. It has no analytics, no telemetry and no account.`,
-          `It uses the network for one thing: a help request you send with “Show us where it hurts”. Then it sends ${practice} your answers on the help form, and the pictures or recording you chose to add, and nothing else.`,
+          `It uses the network for one thing: a help request you send with “Report issue”. Then it sends ${practice} your answers on the help form, and the pictures or recording you chose to add, and nothing else.`,
           'It can take a picture of a tab or record it only when you ask, and only after you pressed its toolbar button on that tab. While it does, text boxes on that page are blurred. A help request you have not sent, with its recording and pictures, stays in memory until you send it, delete it or close its tab.',
           'It never reads what you type into websites, and it never touches password fields.',
           'It stores these things, in this browser only: your settings; the sites you paused or asked not to be warned about; reports you chose to save; while a tab is recorded, which tab it is; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
@@ -160,7 +160,7 @@ export const STRINGS = {
   optionsForgetTimers: 'Forget remembered timers',
   optionsForgot: (count: number) => (count === 1 ? 'Forgot 1 timer.' : `Forgot ${count} timers.`),
   optionsReportsHeading: 'Reports',
-  optionsReportsHelp: 'Reports you saved with “Report this page”. They stay in this browser until you delete them.',
+  optionsReportsHelp: 'Reports you saved with “Save a report”. They stay in this browser until you delete them.',
   optionsReportCount: (count: number) =>
     count === 0 ? 'No reports are saved.' : count === 1 ? '1 report is saved.' : `${count} reports are saved.`,
   optionsReportsDownload: 'Download all reports',
@@ -172,7 +172,7 @@ export const STRINGS = {
 } as const;
 
 /**
- * Text of "Show us where it hurts": the help form in the toolbar popup and the
+ * Text of "Report issue": the help form in the toolbar popup and the
  * recording bar on the page. Requests go to an accessibility practice, so the
  * words follow its voice: requesters, never patients; tools and tasks, never a
  * diagnosis; no promise that "urgent" is faster; never "they" for one person.
@@ -180,7 +180,7 @@ export const STRINGS = {
  * use the form's words.
  */
 export const HELP_STRINGS = {
-  title: 'Show us where it hurts',
+  title: 'Report an issue',
   backLabel: 'Back to the findings',
   intro: (practice: string) => `Your request goes to ${practice}. A real person reads every one.`,
 

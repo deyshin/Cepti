@@ -49,7 +49,7 @@ test.describe('toolbar popup', () => {
     await expect(popup.getByRole('status')).toHaveText('3 findings on this page.');
   });
 
-  test('keeps "Show us where it hurts" in reach below a long list, and never over what has focus', async ({
+  test('keeps "Report issue" in reach below a long list, and never over what has focus', async ({
     page,
     server,
     context,
@@ -62,7 +62,7 @@ test.describe('toolbar popup', () => {
     // As tall as a popup gets: the list is longer than that.
     await popup.setViewportSize({ width: 400, height: 600 });
     await expect(popup.getByRole('status')).toHaveText('5 findings on this page.');
-    await expect(popup.getByRole('button', { name: 'Show us where it hurts' })).toBeInViewport();
+    await expect(popup.getByRole('button', { name: 'Report issue' })).toBeInViewport();
     expect(await popup.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
 
     // Through the list by keyboard (WCAG 2.4.11): every control shows whole, above the entry.
@@ -210,7 +210,7 @@ test.describe('options page', () => {
   });
 });
 
-test.describe('report this page', () => {
+test.describe('save a report', () => {
   test('from the popup: mark a part, review, save to a file and to this browser only', async ({
     page,
     server,
@@ -223,11 +223,11 @@ test.describe('report this page', () => {
     await expect(launcher(page)).toBeVisible();
     const tabId = await activeTabId(background);
     const popup = await openPopup(context, extensionId, tabId);
-    await popup.getByRole('button', { name: 'Report this page' }).click();
+    await popup.getByRole('button', { name: 'Save a report' }).click();
     await popup.close();
     await page.bringToFront();
 
-    const form = page.getByRole('region', { name: 'Report this page' });
+    const form = page.getByRole('region', { name: 'Save a report of this page' });
     await expect(form).toBeVisible();
     await form.getByLabel('I could not do what I came to do').check();
     await form.getByLabel('What happened? (optional)').fill('The cancel link is nearly invisible.');
@@ -270,7 +270,7 @@ test.describe('recording for reports', () => {
     await page.goto(server.url('choice.html'));
     let tabId = await activeTabId(background);
     await background.evaluate((id) => chrome.tabs.sendMessage(id, { type: 'start-report' }), tabId);
-    const form = page.getByRole('region', { name: 'Report this page' });
+    const form = page.getByRole('region', { name: 'Save a report of this page' });
     await expect(form.getByText('Recording is off.', { exact: false })).toBeVisible();
     await form.getByRole('button', { name: 'Cancel' }).click();
 
@@ -303,7 +303,7 @@ test.describe('recording for reports', () => {
     // Page words are masked in the recording, and the add-on's own interface is not in it.
     expect(text).not.toContain('Parcelly');
     expect(text).not.toContain('Cancel subscription');
-    expect(text).not.toContain('Report this page');
+    expect(text).not.toContain('Save a report of this page');
 
     // The browser keeps the light copy only.
     const stored = await background.evaluate(() => chrome.storage.local.get('dpx:reports'));

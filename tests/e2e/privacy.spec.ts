@@ -168,7 +168,7 @@ test.describe('privacy: what the extension does while browsing', () => {
     const popup = await openPopup(context, extensionId, await activeTabId(background));
     await expect(popup.getByRole('status').first()).not.toHaveText('Checking this page…');
     // The help form, opened and filled in but not sent.
-    await popup.getByRole('button', { name: 'Show us where it hurts' }).click();
+    await popup.getByRole('button', { name: 'Report issue' }).click();
     await popup.getByLabel('What went wrong? (required)').fill('The gift wrap box was ticked for me.');
     await popup.getByRole('button', { name: 'Back to the findings' }).click();
     const options = await openOptions(context, extensionId);

@@ -616,7 +616,7 @@ describe('help form in the popup', () => {
       expect(label?.textContent?.trim(), `label for #${control.id}`).toBeTruthy();
     }
     for (const fieldset of root.querySelectorAll('fieldset')) expect(fieldset.querySelector('legend')?.textContent).toBeTruthy();
-    expect(root.querySelector('h2')?.textContent).toBe('Show us where it hurts');
+    expect(root.querySelector('h2')?.textContent).toBe('Report an issue');
     expect($<HTMLButtonElement>(root, '#help-back').getAttribute('aria-label')).toBe('Back to the findings');
 
     // In view: the story, the recording or picture, the email and its updates choice.

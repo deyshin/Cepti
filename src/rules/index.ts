@@ -210,7 +210,7 @@ export interface BadgeRules extends DetectorMeta {
   withinSeconds: number;
 }
 
-/** Limits and redaction rules for "Report this page". Not a detector. */
+/** Limits and redaction rules for "Save a report". Not a detector. */
 export interface ReportRules {
   maxNodes: number;
   maxDepth: number;

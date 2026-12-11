@@ -19,7 +19,7 @@ import { NS } from '@/lib/ns';
 import { loadHelpRules, loadRecordingRules } from '@/rules/help';
 
 /**
- * "Show us where it hurts" in the toolbar popup: wires `HelpPanel` to the
+ * "Report issue" in the toolbar popup: wires `HelpPanel` to the
  * extension. The popup loads this module only when the requester opens the
  * help form, and only Chromium builds have it (see `src/help/env.d.ts`). It is
  * the one part of the popup that can reach the network, through

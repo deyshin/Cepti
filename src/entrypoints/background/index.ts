@@ -14,7 +14,7 @@ import { STOP_RECORDING_COMMAND, isBackgroundRequest, isHelpRequest, isOffscreen
  *
  * Keeps the toolbar badge in step with each tab's open findings and does the
  * few things a content script cannot (open the options page, leave a page).
- * For "Show us where it hurts" it gets the browser's permission to record or
+ * For "Report issue" it gets the browser's permission to record or
  * picture a tab and runs the recording (see `src/help/control.ts`); what it
  * must remember while recording is kept in storage, so it is still safe for
  * the browser to stop this worker.

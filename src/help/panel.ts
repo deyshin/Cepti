@@ -1,5 +1,5 @@
 /**
- * "Show us where it hurts", inside the toolbar popup.
+ * "Report issue", inside the toolbar popup.
  *
  * A short form: what went wrong, a recording or a picture of the tab, an email
  * and Send. The web form's choices about telling the team, credit, urgency and
@@ -186,7 +186,7 @@ export class HelpPanel {
 
     // ── Recording and pictures ──
     this.recordStart = x('button', { type: 'button', class: 'btn', id: 'record-start' }, recordDot(doc), S.recordStart);
-    this.recordStop = x('button', { type: 'button', class: 'btn btn-primary', id: 'record-stop', hidden: '' }, S.recordStop);
+    this.recordStop = x('button', { type: 'button', class: 'btn', id: 'record-stop', hidden: '' }, S.recordStop);
     this.takePictureButton = x('button', { type: 'button', class: 'btn', id: 'picture-take' }, S.takePicture);
     this.recordStatus = x('p', { class: 'status', id: 'record-status', role: 'status', tabindex: '-1' });
     this.previewTitle = x('h3', { class: 'subtitle', id: 'preview-title', tabindex: '-1' }, S.previewLabel);
@@ -1065,7 +1065,7 @@ export class HelpPanel {
 
   private showUploadFailure(tooLarge: boolean): void {
     const { x } = this;
-    const retry = x('button', { type: 'button', class: 'btn btn-primary' }, S.retry);
+    const retry = x('button', { type: 'button', class: 'btn' }, S.retry);
     const without = x('button', { type: 'button', class: 'btn' }, S.sendWithoutRecording);
     retry.addEventListener('click', () => {
       this.hideAlert();
@@ -1104,7 +1104,7 @@ export class HelpPanel {
         const subject = encodeURIComponent('Help request');
         // Some email apps cut off long links, so the prefilled email stays short; "Copy" has it all.
         const short = text.length > 1500 ? `${text.slice(0, 1500)}\n\n[The rest didn't fit. Paste it in here.]` : text;
-        const mail = x('a', { class: 'btn btn-primary', href: `mailto:${email}?subject=${subject}&body=${encodeURIComponent(short)}` }, S.emailInstead);
+        const mail = x('a', { class: 'btn', href: `mailto:${email}?subject=${subject}&body=${encodeURIComponent(short)}` }, S.emailInstead);
         const copy = x('button', { type: 'button', class: 'btn' }, S.copyAnswers);
         const copied = x('p', { class: 'status', role: 'status' });
         copy.addEventListener('click', () => {

@@ -56,12 +56,12 @@ export function createFindingItem(
   options: FindingItemOptions = {},
 ): HTMLLIElement {
   const titleId = `title-${finding.id}`;
-  const action = (name: string, label: string, primary = false) =>
+  const action = (name: string, label: string) =>
     h(
       doc,
       'button',
       {
-        class: primary ? 'btn btn-primary' : 'btn',
+        class: 'btn',
         type: 'button',
         'data-action': name,
         'data-id': finding.id,
@@ -105,7 +105,7 @@ export function createFindingItem(
   if (finding.status === 'fixed') {
     actions.append(action('undo', S.undo));
   } else if (finding.fix) {
-    actions.append(action('fix', finding.fix.label, true));
+    actions.append(action('fix', finding.fix.label));
   }
   // The lookalike warning is about the address, not an element on the page.
   if (options.showOnPage !== false && finding.detectorId !== 'lookalike') {
