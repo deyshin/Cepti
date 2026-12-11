@@ -4,9 +4,10 @@ import { child, childrenOf, floatOf, parseEbml, textOf, uintOf } from '../unit/h
 import { activeTabId, expect, openPopup, test, toolbarBadge } from './harness';
 
 /**
- * "Show us where it hurts" with the real extension: the help page, the field
- * blur on a real page (frames, a frame from another site, a shadow root), the
- * recorder, the recording bar, the upload and the intake request.
+ * "Report issue" with the real extension: the help form in the
+ * toolbar popup, the field blur on a real page (frames, a frame from another
+ * site, a shadow root), the recorder, the recording bar, the request kept
+ * while the popup is closed, the upload and the intake request.
  *
  * The practice's website and its storage are played by Playwright routes, so
  * nothing here reaches the internet. Every route answers only the extension's
@@ -129,21 +130,33 @@ async function openFieldsPage(page: Page, url: string): Promise<void> {
 
 // ── The extension ────────────────────────────────────────────────────────
 
-/** Opens the help page from the toolbar popup, for the tab in front. */
+/**
+ * Opens the toolbar popup for the tab in front, and its help form. Playwright
+ * cannot press the toolbar button, so the popup opens in a tab of its own
+ * (`openPopup`); there it never closes itself.
+ */
 async function openHelp(context: BrowserContext, extensionId: string, background: Worker): Promise<{ help: Page; tabId: number }> {
+  const page = context.pages()[0]!;
   const tabId = await activeTabId(background);
-  const popup = await openPopup(context, extensionId, tabId);
-  const opened = context.waitForEvent('page', (candidate) => candidate.url().includes('/help.html'));
-  await popup.getByRole('button', { name: 'Show us where it hurts' }).click();
-  const help = await opened;
-  await popup.close();
-  await expect(help.getByRole('heading', { level: 1, name: 'Show us where it hurts' })).toBeVisible();
+  const help = await openPopup(context, extensionId, tabId);
+  // Sizing the popup's tab sized the whole window, and so the page's tab: give
+  // the window back to the page, whose size a recording of it has. (Playwright
+  // skips a size the page has already, hence the step.)
+  await page.setViewportSize({ width: 1279, height: 800 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await help.getByRole('button', { name: 'Report issue' }).click();
+  await expect(help.getByRole('heading', { level: 2, name: 'Report an issue' })).toBeFocused();
   await expect(help.getByRole('button', { name: 'Send request' })).toBeVisible();
   return { help, tabId };
 }
 
 function recordingFlag(background: Worker): Promise<Record<string, unknown>> {
   return background.evaluate(() => chrome.storage.local.get('dpx:recording'));
+}
+
+/** What the extension keeps in memory for unsent help requests: the request of each tab, and its pictures. */
+function kept(background: Worker): Promise<Record<string, unknown>> {
+  return background.evaluate(() => chrome.storage.session.get(null));
 }
 
 function offscreenDocuments(background: Worker): Promise<number> {
@@ -154,10 +167,16 @@ function recordingBar(page: Page): Locator {
   return page.getByRole('region', { name: 'Recording for your help request' });
 }
 
-/** Presses Start recording and waits until the page is recorded, or fails with the help page's reason. */
+/**
+ * Presses Record this tab and waits until the page is recorded, or fails with
+ * the form's reason. The real popup opens over the page, which stays in front:
+ * so does the page here, while the popup's tab is pressed behind it. (A tab
+ * behind another is captured at the size of the one in front.)
+ */
 async function startRecording(help: Page, page: Page): Promise<void> {
-  await help.getByRole('button', { name: 'Start recording' }).click();
-  await expect(help.locator('#record-status')).toHaveText(/^Recording\./, { timeout: 15_000 });
+  await page.bringToFront();
+  await help.getByRole('button', { name: 'Record this tab' }).click();
+  await expect(help.locator('#record-status')).toHaveText(/^Recording this tab\./, { timeout: 15_000 });
   await expect(recordingBar(page)).toBeVisible();
 }
 
@@ -234,7 +253,7 @@ function readWebm(bytes: Uint8Array): WebmSummary {
 type Region = { x: number; y: number; width: number; height: number };
 
 /**
- * Runs in the help page: draws the preview at `time` and measures, in each
+ * Runs in the popup: draws the preview at `time` and measures, in each
  * region, how much neighboring pixels differ (the mean step in brightness).
  * Text has sharp steps; blurred text has almost none.
  */
@@ -275,7 +294,7 @@ async function sharpnessAt(video: HTMLVideoElement, { time, regions }: { time: n
 
 // ── Tests ────────────────────────────────────────────────────────────────
 
-test.describe('Show us where it hurts', () => {
+test.describe('Report issue', () => {
   test.use({ allowCapture: true });
 
   test('records the page with its fields blurred, then sends exactly what the requester checked', async ({
@@ -294,10 +313,11 @@ test.describe('Show us where it hurts', () => {
     expect(await closedFieldFilter(page)).toBe('none');
 
     const { help, tabId } = await openHelp(context, extensionId, background);
-    await expect(help.getByText(address, { exact: true })).toBeVisible();
-    await expect(help.getByLabel('Where it happened (optional)')).toHaveValue(address);
-    await expect(help.getByLabel('Your device, browser and tools (optional)')).toHaveValue(/\S/);
-    await help.getByLabel('Tell us what happened (required)').fill(STORY);
+    // Filled in, folded away under More choices.
+    await help.getByText('More choices').click();
+    await expect(help.getByLabel('Page', { exact: true })).toHaveValue(address);
+    await expect(help.getByLabel('Your device, browser and tools')).toHaveValue(/\S/);
+    await help.getByLabel('What went wrong? (required)').fill(STORY);
 
     await startRecording(help, page);
     const bar = recordingBar(page);
@@ -305,11 +325,13 @@ test.describe('Show us where it hurts', () => {
     expect(await closedFieldFilter(page)).toEqual(BLURRED);
     expect(await filters(fields.clear)).toEqual(every(fields.clear, 'none'));
     expect(await toolbarBadge(background, tabId)).toBe('REC');
-    await expect(help.locator('#record-status')).toContainText('Recording.');
-    // While it records, the extension keeps two tab numbers and a time. Nothing about the page.
+    // While it records, the extension keeps a tab number and a time. Nothing about the page.
     const flag = (await recordingFlag(background))['dpx:recording'] as Record<string, unknown>;
-    expect(Object.keys(flag).sort()).toEqual(['helpTabId', 'startedAt', 'tabId']);
+    expect(Object.keys(flag).sort()).toEqual(['startedAt', 'tabId']);
     expect(flag.tabId).toBe(tabId);
+    // The request waits in memory for the popup to open again, saying it has a recording.
+    const draft = (await kept(background))[`dpx:help:${tabId}`] as { recording: boolean; open: boolean; answers: { story: string } };
+    expect(draft).toMatchObject({ recording: true, open: true, answers: { story: STORY } });
 
     // A new page in the recorded tab is blurred from its start, and the bar comes back.
     await page.waitForTimeout(1500);
@@ -325,23 +347,24 @@ test.describe('Show us where it hurts', () => {
     expect(await recordingFlag(background)).toEqual({});
     expect(await toolbarBadge(background, tabId)).not.toBe('REC');
 
-    // Back on the help page, the recording waits to be checked.
-    await expect(help.getByRole('heading', { name: 'Check your recording' })).toBeFocused();
+    // Back in the popup, the recording waits to be checked.
+    await expect(help.getByRole('heading', { name: 'Your recording' })).toBeFocused();
     await expect(help.locator('#record-status')).toHaveText('Recording stopped.');
+    await expect(help.getByText('Only text boxes are blurred.', { exact: false })).toBeVisible();
     const video = help.locator('#preview-video');
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
-    const fullSeconds = Number(await help.getByRole('slider', { name: 'End at' }).getAttribute('max'));
+    const end = help.getByRole('slider', { name: 'End', exact: true });
+    const fullSeconds = Number(await end.getAttribute('max'));
     expect(fullSeconds).toBeGreaterThanOrEqual(3);
-    // The recorder is done with: its offscreen document is closed.
-    await expect.poll(() => offscreenDocuments(background)).toBe(0);
+    // The recorder holds it until the request is sent or deleted: the popup may close meanwhile.
+    expect(await offscreenDocuments(background)).toBe(1);
 
     // Trim the last second off, with the keyboard.
-    const end = help.getByRole('slider', { name: 'End at' });
     await end.focus();
     await help.keyboard.press('ArrowLeft');
     await expect(end).toHaveAttribute('aria-valuetext', `${fullSeconds - 1} seconds`);
     const trimmedMs = (fullSeconds - 1) * 1000;
-    await expect(help.locator('#send-list')).toContainText(`Your recording (0:0${fullSeconds - 1})`);
+    await expect(help.locator('#send-summary')).toContainText(`a 0:0${fullSeconds - 1} recording`);
 
     // Nothing has left the computer yet.
     expect(outside(requests, extensionId, server.port)).toEqual([]);
@@ -394,6 +417,15 @@ test.describe('Show us where it hurts', () => {
       channel: 'extension',
       recording: RECORDING_ID,
     });
+
+    // Sent: the recorder lets go, and only the case number is kept, until Done.
+    await expect.poll(() => offscreenDocuments(background)).toBe(0);
+    const receipt = (await kept(background))[`dpx:help:${tabId}`] as { sent: unknown; answers: { story: string } };
+    expect(receipt.sent).toEqual({ caseNumber: CASE_NUMBER, autoReply: 'no-email', email: '' });
+    expect(receipt.answers.story).toBe('');
+    await help.getByRole('button', { name: 'Done' }).click();
+    await expect(help.getByRole('button', { name: 'Report issue' })).toBeFocused();
+    expect(await kept(background)).toEqual({});
   });
 
   test('the recording itself never shows what is in a field, from its first frame to its last', async ({
@@ -460,20 +492,27 @@ test.describe('Show us where it hurts', () => {
     const sent = await standIn(context, extensionId);
     await openFieldsPage(page, server.url('fields.html'));
     const fields = fieldsOf(page);
-    const { help } = await openHelp(context, extensionId, background);
+    const { help, tabId } = await openHelp(context, extensionId, background);
 
-    await help.getByRole('button', { name: 'Take a picture of the page' }).click();
+    // As with the real popup, the page stays in front.
+    await page.bringToFront();
+    await help.getByRole('button', { name: 'Take a picture' }).click();
     const picture = help.getByRole('img', { name: 'Picture 1, of the page' });
     await expect(picture).toBeVisible();
     await expect(help.locator('#pictures-status')).toHaveText('Picture 1 added.');
+    await expect(help.getByText('Only text boxes are blurred.', { exact: false })).toBeVisible();
     // The tab at its own size.
     expect(await picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1280, 800]);
     // The page is clear again once the picture is taken, and the recorder is gone.
     expect(await filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
     expect(await closedFieldFilter(page)).toBe('none');
     await expect.poll(() => offscreenDocuments(background)).toBe(0);
+    // Kept in memory with the request, apart from its words.
+    const pictures = (await kept(background))[`dpx:help-pictures:${tabId}`] as { dataUrl: string }[];
+    expect(pictures).toHaveLength(1);
+    expect(pictures[0]!.dataUrl.startsWith('data:image/jpeg;base64,')).toBe(true);
 
-    await help.getByLabel('Tell us what happened (required)').fill('The error message is under the card fields.');
+    await help.getByLabel('What went wrong? (required)').fill('The error message is under the card fields.');
     await help.getByRole('button', { name: 'Send request' }).click();
     await expect(help.getByRole('heading', { name: 'Thank you. We got your request.' })).toBeFocused();
 
@@ -483,48 +522,138 @@ test.describe('Show us where it hurts', () => {
     expect(files[0]!.type).toBe('image/jpeg');
     expect(files[0]!.size).toBeGreaterThan(1000);
     expect(sent.requests[0]!.has('recording')).toBe(false);
+    expect((await kept(background))[`dpx:help-pictures:${tabId}`]).toEqual([]);
   });
 
-  test('stops when the recorded tab closes, and keeps what was recorded', async ({ page, server, context, background, extensionId }) => {
+  test('the popup closes for the recording, and opens again on the form, with the recording to check', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+  }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    const { help, tabId } = await openHelp(context, extensionId, background);
+    await help.getByLabel('What went wrong? (required)').fill(STORY);
+    await startRecording(help, page);
+    // What the real popup does: it closes as the recording starts.
+    await help.close();
+    await page.waitForTimeout(1500);
+
+    await recordingBar(page).getByRole('button', { name: 'Stop recording' }).click();
+    await expect(recordingBar(page)).toBeHidden();
+    // The extension opens its popup again by itself, on the recorded tab.
+    await expect
+      .poll(() => background.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['POPUP'] })).length))
+      .toBe(1);
+    await expect(page.getByRole('region', { name: 'Your help request' })).toHaveCount(0);
+
+    // Opened again, the popup is back on the form: the words, and the recording to check.
+    // (Which of its headings has the focus depends on whether the popup that opened by itself took the recording first.)
+    const again = await openPopup(context, extensionId, tabId);
+    await expect(again.getByRole('heading', { level: 2, name: 'Report an issue' })).toBeVisible();
+    await expect(again.getByLabel('What went wrong? (required)')).toHaveValue(STORY);
+    await expect(again.getByRole('heading', { name: 'Your recording' })).toBeVisible();
+    await expect.poll(() => again.locator('#preview-video').evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
+    expect(await offscreenDocuments(background)).toBe(1);
+
+    // Back to the findings: the request waits there, unsent.
+    await again.getByRole('button', { name: 'Back to the findings' }).click();
+    await expect(again.getByRole('button', { name: 'Continue your request' })).toBeFocused();
+    await expect(again.getByText('Your request is not sent yet.')).toBeVisible();
+    const later = await openPopup(context, extensionId, tabId);
+    await expect(later.getByRole('status').first()).not.toHaveText('Checking this page…');
+    await expect(later.getByRole('button', { name: 'Continue your request' })).toBeVisible();
+    await later.getByRole('button', { name: 'Continue your request' }).click();
+    await expect(later.getByLabel('What went wrong? (required)')).toHaveValue(STORY);
+  });
+
+  test('where the popup cannot open by itself, the page says where the recording is', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+  }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    const { help, tabId } = await openHelp(context, extensionId, background);
+    await help.getByLabel('What went wrong? (required)').fill(STORY);
+    await startRecording(help, page);
+    await help.close();
+    // The requester moved on to another tab, and stops from its popup: that
+    // popup shows the other tab, and none opens over the recorded one.
+    const other = await context.newPage();
+    await other.goto(server.url('clean.html'));
+    const otherPopup = await openPopup(context, extensionId, await activeTabId(background));
+    await otherPopup.getByRole('button', { name: 'Stop recording' }).click();
+    await expect(otherPopup.getByRole('button', { name: 'Stop recording' })).toBeHidden();
+    await otherPopup.close();
+    await page.bringToFront();
+    const note = page.getByRole('region', { name: 'Your help request' });
+    await expect(note).toContainText('Your recording is saved. To check it and send it, press the Cepti button in the toolbar.');
+    expect(await background.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['POPUP'] })).length)).toBe(0);
+
+    // The popup shows it, and the note goes.
+    const again = await openPopup(context, extensionId, tabId);
+    await expect(again.getByRole('heading', { name: 'Your recording' })).toBeVisible();
+    await expect(note).toHaveCount(0);
+  });
+
+  test('stops when the recorded tab closes, and lets go of its request', async ({ page, server, context, background, extensionId }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    const { help, tabId } = await openHelp(context, extensionId, background);
+    await help.getByLabel('What went wrong? (required)').fill(STORY);
+    await startRecording(help, page);
+    expect(Object.keys(await kept(background))).toContain(`dpx:help:${tabId}`);
+    await page.waitForTimeout(1000);
+    await page.close();
+
+    await expect.poll(() => recordingFlag(background)).toEqual({});
+    await expect.poll(() => kept(background)).toEqual({});
+    await expect.poll(() => offscreenDocuments(background)).toBe(0);
+  });
+
+  test('stops from the popup of another tab, which says a tab is recorded', async ({ page, server, context, background, extensionId }) => {
     await openFieldsPage(page, server.url('fields.html'));
     const { help } = await openHelp(context, extensionId, background);
     await startRecording(help, page);
-    await page.waitForTimeout(1500);
-    await page.close();
 
-    await expect(help.locator('#record-status')).toHaveText("Recording stopped because the page's tab closed.");
-    await expect(help.getByRole('heading', { name: 'Check your recording' })).toBeVisible();
-    expect(await recordingFlag(background)).toEqual({});
-  });
-
-  test('stops from the toolbar popup, which says which tab is recorded', async ({ page, server, context, background, extensionId }) => {
-    await openFieldsPage(page, server.url('fields.html'));
-    const { help, tabId } = await openHelp(context, extensionId, background);
-    await startRecording(help, page);
-
-    const popup = await openPopup(context, extensionId, tabId);
-    await expect(popup.getByText('This page is being recorded for your help request.')).toBeVisible();
+    const other = await context.newPage();
+    await other.goto(server.url('clean.html'));
+    const popup = await openPopup(context, extensionId, await activeTabId(background));
+    await expect(popup.getByText('Another tab is being recorded for your help request.')).toBeVisible();
     await popup.getByRole('button', { name: 'Stop recording' }).click();
     await expect(popup.getByRole('button', { name: 'Stop recording' })).toBeHidden();
+    await expect(popup.getByText('Recording stopped. Your help request is on the tab you recorded.')).toBeFocused();
 
     await expect(recordingBar(page)).toBeHidden();
     await expect(help.locator('#record-status')).toHaveText('Recording stopped.');
-    await expect(help.getByRole('heading', { name: 'Check your recording' })).toBeVisible();
+    await expect(help.getByRole('heading', { name: 'Your recording' })).toBeVisible();
   });
 
-  test('stops and unblurs the page when the help page closes mid-recording', async ({ page, server, context, background, extensionId }) => {
+  test('deleting the request mid-recording stops it, unblurs the page and keeps nothing', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+  }) => {
     await openFieldsPage(page, server.url('fields.html'));
     const fields = fieldsOf(page);
     const { help } = await openHelp(context, extensionId, background);
+    await help.getByLabel('What went wrong? (required)').fill(STORY);
     await startRecording(help, page);
     await expect.poll(() => filters(fields.blurred)).toEqual(every(fields.blurred, BLURRED));
 
-    await help.close();
+    await help.getByRole('button', { name: 'Delete this request' }).click();
+    await help.getByRole('button', { name: 'Yes, delete' }).click();
+    await expect(help.getByRole('button', { name: 'Report issue' })).toBeFocused();
     await expect(recordingBar(page)).toBeHidden();
     await expect.poll(() => filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
     expect(await closedFieldFilter(page)).toBe('none');
     expect(await recordingFlag(background)).toEqual({});
     await expect.poll(() => offscreenDocuments(background)).toBe(0);
+    expect(await kept(background)).toEqual({});
   });
 
   test('the recording bar is reachable by keyboard, last on the page', async ({ page, server, context, background, extensionId }) => {
@@ -542,7 +671,7 @@ test.describe('Show us where it hurts', () => {
   });
 });
 
-test.describe('Show us where it hurts: the recording bar and the help page for keyboard and screen', () => {
+test.describe('Report issue: the recording bar and the help form for keyboard and screen', () => {
   test.use({ allowCapture: true });
 
   test('the recording bar moves out of the way of what the keyboard is on', async ({ page, server, context, background, extensionId }) => {
@@ -568,7 +697,7 @@ test.describe('Show us where it hurts: the recording bar and the help page for k
     await bar.getByRole('button', { name: 'Stop recording' }).click();
   });
 
-  test('the help page has named headings in order, named controls, big enough targets and a visible focus ring', async ({
+  test('the help form has named headings in order, named controls, big enough targets and a visible focus ring', async ({
     page,
     server,
     context,
@@ -577,10 +706,12 @@ test.describe('Show us where it hurts: the recording bar and the help page for k
   }) => {
     await openFieldsPage(page, server.url('fields.html'));
     const { help } = await openHelp(context, extensionId, background);
-    await expect(help).toHaveTitle('Show us where it hurts: a help request to Accessibility Practice');
     await expect(help.locator('html')).toHaveAttribute('lang', 'en');
     await expect(help.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(help.getByRole('main')).toHaveCount(1);
     await expect(help.getByRole('main')).toBeVisible();
+    await help.getByText('More choices').click();
+    await help.getByText('Your privacy').click();
 
     // No heading level is skipped on the way down.
     const levels = await help.locator('h1, h2, h3, h4, h5, h6').evaluateAll((headings) =>
@@ -590,7 +721,7 @@ test.describe('Show us where it hurts: the recording bar and the help page for k
     for (let i = 1; i < levels.length; i += 1) expect(levels[i]! - levels[i - 1]!, `heading ${i}`).toBeLessThanOrEqual(1);
 
     // Every visible control has a name, and buttons, tick boxes and radio buttons are at least 24 by 24.
-    const controls = await help.locator('button, input, select, textarea, a[href]').evaluateAll((elements) =>
+    const controls = await help.locator('button, input, select, textarea, a[href], summary').evaluateAll((elements) =>
       elements
         .filter((el) => (el as HTMLElement).offsetParent !== null)
         .map((el) => {
@@ -600,17 +731,20 @@ test.describe('Show us where it hurts: the recording bar and the help page for k
           return { what: `${el.tagName.toLowerCase()}#${el.id}`, type: el.getAttribute('type') ?? '', named, width: box.width, height: box.height };
         }),
     );
-    expect(controls.length).toBeGreaterThan(20);
+    expect(controls.length).toBeGreaterThan(15);
     for (const control of controls) {
       expect(control.named, `${control.what} has no name`).toBe(true);
-      if (control.what.startsWith('button') || ['checkbox', 'radio'].includes(control.type)) {
+      if (control.what.startsWith('button') || control.what.startsWith('summary') || ['checkbox', 'radio'].includes(control.type)) {
         expect(control.width, control.what).toBeGreaterThanOrEqual(24);
         expect(control.height, control.what).toBeGreaterThanOrEqual(24);
       }
     }
+    // Nothing is wider than the popup.
+    const overflow = await help.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
 
     // Keyboard focus is clearly drawn.
-    await help.getByLabel('Tell us what happened (required)').focus();
+    await help.getByLabel('What went wrong? (required)').focus();
     await help.keyboard.press('Tab');
     const outline = await help.evaluate(() => {
       const style = getComputedStyle(document.activeElement!);
@@ -627,24 +761,11 @@ test.describe('Show us where it hurts: the recording bar and the help page for k
     await expect(summary.getByRole('heading')).toHaveText('One answer needs a look');
     await summary.getByRole('link').first().focus();
     await help.keyboard.press('Enter');
-    await expect(help.getByLabel('Tell us what happened (required)')).toBeFocused();
-  });
-
-  test('the help page fits a narrow window without scrolling sideways', async ({ page, server, context, background, extensionId }) => {
-    await openFieldsPage(page, server.url('fields.html'));
-    const { help } = await openHelp(context, extensionId, background);
-    // 320 CSS pixels wide: a 1280-pixel window zoomed to 400%.
-    await help.setViewportSize({ width: 320, height: 640 });
-    // With the follow-up questions open too.
-    await help.getByRole('radio', { name: 'By video or phone call' }).check();
-    await help.getByRole('radio', { name: 'A full name with a link' }).check();
-    await expect(help.getByLabel('Full name to show (required)')).toBeVisible();
-    const overflow = await help.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow).toBeLessThanOrEqual(0);
+    await expect(help.getByLabel('What went wrong? (required)')).toBeFocused();
   });
 });
 
-test.describe('Show us where it hurts, without the toolbar button', () => {
+test.describe('Report issue, without the toolbar button', () => {
   test('asks the requester to press the toolbar button before it records or takes a picture', async ({
     page,
     server,
@@ -657,18 +778,20 @@ test.describe('Show us where it hurts, without the toolbar button', () => {
     const fields = fieldsOf(page);
     const { help } = await openHelp(context, extensionId, background);
 
-    const howTo = (action: string, button: string) =>
-      new RegExp(
-        `^To ${action}, go to the page, press the .+ button in your browser's toolbar, and choose Show us where it hurts\\. You'll come back here\\. Then press ${button} again\\.$`,
-      );
-    await help.getByRole('button', { name: 'Start recording' }).click();
-    await expect(help.locator('#record-status')).toHaveText(howTo('record', 'Start recording'));
-    await help.getByRole('button', { name: 'Take a picture of the page' }).click();
-    await expect(help.locator('#pictures-status')).toHaveText(howTo('take a picture', 'Take a picture of the page'));
+    await help.getByRole('button', { name: 'Record this tab' }).click();
+    await expect(help.locator('#record-status')).toHaveText(
+      /^To record this page, close this, press the .+ button in the toolbar again, and try once more\.$/,
+    );
+    await help.getByRole('button', { name: 'Take a picture' }).click();
+    await expect(help.locator('#pictures-status')).toHaveText(
+      /^To take a picture of this page, close this, press the .+ button in the toolbar again, and try once more\.$/,
+    );
 
     expect(await filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
     expect(await recordingFlag(background)).toEqual({});
     expect(await offscreenDocuments(background)).toBe(0);
+    // Nothing was written, so nothing is kept.
+    expect(await kept(background)).toEqual({});
     expect(outside(requests, extensionId, server.port)).toEqual([]);
   });
 });

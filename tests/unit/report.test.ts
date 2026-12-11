@@ -141,7 +141,7 @@ describe('the report form on a page', () => {
     const { root } = await open('clean');
     const form = root.querySelector('.report')!;
     expect(form.getAttribute('role')).toBe('region');
-    expect(root.getElementById(form.getAttribute('aria-labelledby')!)!.textContent).toBe('Report this page');
+    expect(root.getElementById(form.getAttribute('aria-labelledby')!)!.textContent).toBe('Save a report of this page');
     expect(root.activeElement).toBe(form.querySelector('h2'));
     expect(form.querySelectorAll('input[type="radio"]')).toHaveLength(4);
     const preview = JSON.parse(form.querySelector('.report-preview')!.textContent!);

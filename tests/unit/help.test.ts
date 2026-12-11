@@ -4,8 +4,9 @@ import type { EncodedFrame } from '@/capture/webm';
 import { isAllowedUploadUrl, requestUpload, sendHelpRequest } from '@/help/client';
 import { describeBrowser } from '@/help/device';
 import { cleanAnswers, fieldForServerError, validateAnswers, type HelpAnswers } from '@/help/form';
-import { HelpPage, type HelpPageApi } from '@/help/page';
-import { dataUrlToBlob, formatSize, formatTime, preparePicture, spokenTime } from '@/help/pictures';
+import { draftKeys, isUntouched, memoryDrafts, newDraft, parseDraft, type HelpDraft } from '@/help/draft';
+import { HelpPanel, type HelpPanelApi } from '@/help/panel';
+import { dataUrlToBlob, formatSize, formatTime, spokenTime } from '@/help/pictures';
 import { answersAsText, helpFormData } from '@/help/submission';
 import { compileHelp, compileRecording, loadHelpRules, loadRecordingRules } from '@/rules/help';
 import helpJson from '@/rules/help.json';
@@ -436,25 +437,74 @@ describe('help helpers', () => {
     expect(blob?.size).toBe(6);
     expect(dataUrlToBlob('nonsense')).toBeNull();
   });
+});
 
-  it('make big pictures smaller, as JPEG', async () => {
-    const canvas = new OffscreenCanvas(4000, 3000);
-    const context = canvas.getContext('2d')!;
-    // Noise, so the picture is big as a file too.
-    const image = context.createImageData(4000, 3000);
-    for (let i = 0; i < image.data.length; i += 1) image.data[i] = (i * 7919) % 256;
-    context.putImageData(image, 0, 0);
-    const big = await canvas.convertToBlob({ type: 'image/png' });
-    const prepared = await preparePicture(big, 'photo.png', rules.pictures);
-    expect(prepared.name).toBe('photo.jpg');
-    expect(prepared.blob.type).toBe('image/jpeg');
-    const bitmap = await createImageBitmap(prepared.blob);
-    expect(bitmap.width).toBeLessThanOrEqual(rules.pictures.maxWidth);
-    expect(bitmap.height).toBeLessThanOrEqual(rules.pictures.maxHeight);
+// ── Drafts: an unsent request, kept while the popup is closed ────────────
+
+describe('help drafts', () => {
+  it('keep the answers apart from the pictures, and write pictures only when asked', async () => {
+    const drafts = memoryDrafts();
+    const draft = newDraft('https://shop.example/checkout', 'Google Chrome 143 on Windows');
+    draft.answers.story = 'The button has no name.';
+    draft.pictures = [{ dataUrl: 'data:image/jpeg;base64,/9j/4AAQ', name: 'page-1.jpg' }];
+    await drafts.save(7, draft, true);
+    const keys = draftKeys(7);
+    expect(drafts.entries.get(keys.draft)).not.toHaveProperty('pictures');
+    expect(drafts.entries.get(keys.pictures)).toEqual(draft.pictures);
+
+    // A keystroke writes the answers only; the pictures stay as they were.
+    draft.answers.story = 'The button has no name at all.';
+    draft.pictures = [];
+    await drafts.save(7, draft, false);
+    const loaded = await drafts.load(7);
+    expect(loaded?.answers.story).toBe('The button has no name at all.');
+    expect(loaded?.pictures).toHaveLength(1);
+
+    await drafts.remove(7);
+    expect(drafts.entries.size).toBe(0);
+    expect(await drafts.load(7)).toBeNull();
+  });
+
+  it('are checked when read back: anything else is ignored or set to the defaults', () => {
+    expect(parseDraft(null)).toBeNull();
+    expect(parseDraft({ version: 2, answers: {} })).toBeNull();
+    const draft = parseDraft(
+      {
+        version: 1,
+        open: true,
+        answers: { story: 'Hi', builder: 'everyone', credit: 'famous', follow: 'yes', urgent: 1 },
+        recording: true,
+        trim: { start: 3, end: 2 },
+        sendingSince: 'soon',
+      },
+      [{ dataUrl: 'https://tracker.example/x.png', name: 'x.png' }, { dataUrl: 'data:image/jpeg;base64,AA', name: 'page-1.jpg' }],
+    )!;
+    expect(draft.answers).toMatchObject({ story: 'Hi', email: '', builder: 'private', credit: 'none', follow: true, urgent: false });
+    expect(draft.pictures).toEqual([{ dataUrl: 'data:image/jpeg;base64,AA', name: 'page-1.jpg' }]);
+    expect(draft.recording).toBe(true);
+    expect(draft.trim).toBeNull();
+    expect(draft.sendingSince).toBeNull();
+    expect(draft.open).toBe(true);
+  });
+
+  it('count as untouched until the requester writes or adds something', () => {
+    const fresh = newDraft('https://shop.example/', 'Chrome');
+    const draft = newDraft('https://shop.example/', 'Chrome');
+    draft.open = false;
+    draft.answers.story = '   ';
+    expect(isUntouched(draft, fresh)).toBe(true);
+    draft.answers.story = 'It broke.';
+    expect(isUntouched(draft, fresh)).toBe(false);
+    const recorded = newDraft('https://shop.example/', 'Chrome');
+    recorded.recording = true;
+    expect(isUntouched(recorded, fresh)).toBe(false);
+    const changed = newDraft('https://shop.example/', 'Chrome');
+    changed.answers.builder = 'none';
+    expect(isUntouched(changed, fresh)).toBe(false);
   });
 });
 
-// ── The help page ────────────────────────────────────────────────────────
+// ── The help form in the popup ───────────────────────────────────────────
 
 /** Five seconds of made-up frames, a key frame each second. */
 function fakeFrames(): EncodedFrame[] {
@@ -463,20 +513,28 @@ function fakeFrames(): EncodedFrame[] {
   return frames;
 }
 
-function fakeApi(overrides: Partial<HelpPageApi> = {}): HelpPageApi & { sent: FormData[] } {
+const TAB = 7;
+const PICTURE = 'data:image/jpeg;base64,/9j/4AAQ';
+
+type FakeApi = HelpPanelApi & { sent: FormData[]; drafts: ReturnType<typeof memoryDrafts> };
+
+function fakeApi(overrides: Partial<HelpPanelApi> = {}): FakeApi {
   const sent: FormData[] = [];
+  const drafts = memoryDrafts();
   return {
     sent,
+    drafts,
     startRecording: vi.fn(async () => ({ ok: true }) as const),
     stopRecording: vi.fn(async () => undefined),
+    recordStatus: vi.fn(async () => null),
     collectRecording: vi.fn(async () => ({
       frames: fakeFrames(),
       track: { codecId: 'V_VP8', width: 640, height: 360 } as const,
       durationMs: 5000,
+      stopped: 'asked' as const,
     })),
-    recordingTaken: vi.fn(),
     dropRecording: vi.fn(),
-    takePicture: vi.fn(async () => ({ ok: true, dataUrl: 'data:image/jpeg;base64,/9j/4AAQ', width: 10, height: 10 }) as const),
+    takePicture: vi.fn(async () => ({ ok: true, dataUrl: PICTURE, width: 10, height: 10 }) as const),
     requestUpload: vi.fn(async () => ({ ok: true, uploadUrl: 'https://vercel.com/api/blob/?pathname=r.webm', recording: 'recordings/r.webm', headers: {} }) as const),
     upload: vi.fn(async (_ticket, _blob, onProgress) => {
       onProgress(0.5);
@@ -489,31 +547,41 @@ function fakeApi(overrides: Partial<HelpPageApi> = {}): HelpPageApi & { sent: Fo
     }),
     copyText: vi.fn(async () => true),
     stopShortcut: vi.fn(async () => 'Alt+Shift+S'),
+    saveDraft: vi.fn(async (draft: HelpDraft | null, withPictures: boolean) => {
+      if (draft) return drafts.save(TAB, draft, withPictures);
+      await drafts.remove(TAB);
+      return true;
+    }),
+    close: vi.fn(),
+    back: vi.fn(),
     ...overrides,
   };
 }
 
-function render(
-  api: HelpPageApi,
-  source: { tabId: number | null; address: string } = { tabId: 7, address: 'https://shop.example/checkout' },
-): { page: HelpPage; root: HTMLElement } {
+interface RenderOptions {
+  source?: { tabId: number | null; address: string };
+  draft?: HelpDraft | null;
+}
+
+function render(api: HelpPanelApi, options: RenderOptions = {}): { panel: HelpPanel; root: HTMLElement } {
   let root!: HTMLElement;
   sandbox((container) => {
     root = document.createElement('main');
     container.append(root);
   });
-  const page = new HelpPage({
+  const panel = new HelpPanel({
     doc: document,
     root,
     product: 'TestProduct',
     rules,
     recordingRules,
-    source,
+    source: options.source ?? { tabId: TAB, address: 'https://shop.example/checkout' },
     setup: 'Google Chrome 143 on Windows',
     canRecord: true,
+    draft: options.draft ?? null,
     api,
   });
-  return { page, root };
+  return { panel, root };
 }
 
 const $ = <T extends HTMLElement>(root: HTMLElement, selector: string) => root.querySelector<T>(selector)!;
@@ -525,8 +593,7 @@ function type(root: HTMLElement, id: string, value: string): void {
 }
 
 function choose(root: HTMLElement, id: string): void {
-  const input = $<HTMLInputElement>(root, `#${id}`);
-  input.click();
+  $<HTMLInputElement>(root, `#${id}`).click();
 }
 
 async function submit(root: HTMLElement): Promise<void> {
@@ -534,50 +601,106 @@ async function submit(root: HTMLElement): Promise<void> {
   await wait(20);
 }
 
-describe('help page', () => {
-  it('labels every control and starts with the page and browser filled in', () => {
-    const { root } = render(fakeApi());
-    for (const control of root.querySelectorAll<HTMLInputElement>('input:not([type=file]), textarea')) {
+/** The draft as the popup would find it next time it opens. */
+function kept(api: FakeApi): Promise<HelpDraft | null> {
+  return api.drafts.load(TAB);
+}
+
+describe('help form in the popup', () => {
+  it('asks a few things, with the page and browser filled in and the web form’s defaults', async () => {
+    const api = fakeApi();
+    const { root, panel } = render(api);
+    await panel.start();
+    for (const control of root.querySelectorAll<HTMLInputElement>('input, textarea')) {
       const label = root.querySelector(`label[for="${control.id}"]`);
       expect(label?.textContent?.trim(), `label for #${control.id}`).toBeTruthy();
     }
     for (const fieldset of root.querySelectorAll('fieldset')) expect(fieldset.querySelector('legend')?.textContent).toBeTruthy();
+    expect(root.querySelector('h2')?.textContent).toBe('Report an issue');
+    expect($<HTMLButtonElement>(root, '#help-back').getAttribute('aria-label')).toBe('Back to the findings');
+
+    // In view: the story, the recording or picture, the email and its updates choice.
+    const more = $<HTMLDetailsElement>(root, '#more');
+    expect(more.open).toBe(false);
+    for (const id of ['story', 'record-start', 'picture-take', 'email', 'follow']) expect(more.contains($(root, `#${id}`)), id).toBe(false);
+    // Folded away, already answered: the page, the browser, the name, telling the team, credit, urgency.
     expect($<HTMLInputElement>(root, '#where').value).toBe('https://shop.example/checkout');
     expect($<HTMLTextAreaElement>(root, '#setup').value).toBe('Google Chrome 143 on Windows');
-    // The privacy note decided for the web form, above the Send button.
-    expect(root.textContent).toContain(rules.privacyNote);
-    // Defaults like the web form: tell the team privately, no credit, no meeting.
+    for (const id of ['where', 'setup', 'name', 'builder-private', 'credit-none', 'urgent']) expect(more.contains($(root, `#${id}`)), id).toBe(true);
     expect($<HTMLInputElement>(root, '#builder-private').checked).toBe(true);
     expect($<HTMLInputElement>(root, '#credit-none').checked).toBe(true);
-    expect($<HTMLInputElement>(root, '#meet-none').checked).toBe(true);
+    expect($<HTMLInputElement>(root, '#urgent').checked).toBe(false);
+    // Ticked, as on the web form, so never folded away.
+    expect($<HTMLInputElement>(root, '#follow').checked).toBe(true);
+    // No symptom list and no meeting choices: the web form keeps those.
+    expect(root.querySelector('[name="symptoms"], [name="meet"]')).toBeNull();
+
+    // Right above Send: the privacy note decided for the web form, and what is sent.
+    const privacy = $<HTMLDetailsElement>(root, '#privacy');
+    expect(privacy.textContent).toContain(rules.privacyNote);
+    expect(privacy.compareDocumentPosition($(root, '#send')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect($(root, '#send-summary').textContent).toBe(
+      "We get the page address and your device and tools. We tell the product's team privately, without your name.",
+    );
+    expect($(root, '#send').getAttribute('aria-describedby')).toBe('send-summary');
+    // Nothing to delete or keep yet.
+    expect($(root, '#discard').hidden).toBe(true);
+    expect(await kept(api)).toBeNull();
+  });
+
+  it('says what is sent as the requester changes it', () => {
+    const { root } = render(fakeApi());
+    type(root, 'story', 'The checkout button has no name.');
+    type(root, 'email', 'sam@example.org');
+    choose(root, 'builder-none');
+    expect($(root, '#send-summary').textContent).toBe(
+      "We get your words, the page address, your device and tools and your email. We don't tell the product's team.",
+    );
+    choose(root, 'builder-contact');
+    expect($(root, '#send-summary').textContent).toMatch(/We tell the product's team, and they can contact you\.$/);
   });
 
   it('shows follow-up questions only for the choices that need them', () => {
     const { root } = render(fakeApi());
-    expect($(root, '#callPlatform-field').hidden).toBe(true);
     expect($(root, '#creditName-field').hidden).toBe(true);
-    choose(root, 'meet-call');
-    expect($(root, '#callPlatform-field').hidden).toBe(false);
-    expect($(root, '#meetNeeds-field').hidden).toBe(false);
+    expect($(root, '#creditLink-field').hidden).toBe(true);
     choose(root, 'credit-full');
     expect($(root, '#creditName-field').hidden).toBe(false);
     expect($(root, '#creditLink-field').hidden).toBe(false);
     expect($(root, '#creditName-label').textContent).toBe('Full name to show (required)');
   });
 
-  it('lists what is wrong, links each problem to its field, and sends nothing', async () => {
+  it('keeps the request while the popup is closed, and nothing before there is something to keep', async () => {
+    const api = fakeApi();
+    const { root, panel } = render(api);
+    panel.shown();
+    await wait(5);
+    expect(await kept(api)).toBeNull();
+    type(root, 'story', 'The checkout button has no name.');
+    await wait(5);
+    expect(panel.started).toBe(true);
+    expect((await kept(api))?.answers.story).toBe('The checkout button has no name.');
+    expect((await kept(api))?.open).toBe(true);
+    expect($(root, '#discard').hidden).toBe(false);
+
+    // Back to the findings: the popup opens on them next time.
+    $<HTMLButtonElement>(root, '#help-back').click();
+    await wait(5);
+    expect(api.back).toHaveBeenCalledOnce();
+    expect((await kept(api))?.open).toBe(false);
+  });
+
+  it('lists what is wrong, links each problem to its field, opens More choices for one in there, and sends nothing', async () => {
     const api = fakeApi();
     const { root } = render(api);
-    choose(root, 'meet-call');
+    choose(root, 'credit-handle');
     await submit(root);
     expect(api.send).not.toHaveBeenCalled();
     const summary = $(root, '.error-summary');
     expect(summary.hidden).toBe(false);
     expect(document.activeElement).toBe(summary);
-    expect([...summary.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
-      'Tell us what happened',
-      'Enter your email address, so we can set up the call',
-    ]);
+    expect([...summary.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Tell us what happened', 'Enter the name or handle to show']);
+    expect($<HTMLDetailsElement>(root, '#more').open).toBe(true);
     const story = $(root, '#story');
     expect(story.getAttribute('aria-invalid')).toBe('true');
     expect(story.getAttribute('aria-describedby')).toBe('story-hint story-error');
@@ -586,25 +709,49 @@ describe('help page', () => {
     expect(document.activeElement).toBe(story);
   });
 
-  it('sends the answers and shows the case number', async () => {
+  it('sends the answers, shows the case number until Done, and keeps nothing after', async () => {
     const api = fakeApi();
-    const { root, page } = render(api);
+    const { root, panel } = render(api);
     type(root, 'story', 'The checkout button has no name.');
     type(root, 'email', 'sam@example.org');
-    choose(root, 'symptom-nameless-button');
-    expect(page.dirty).toBe(true);
-    expect([...root.querySelectorAll('#send-list li')].map((li) => li.textContent)).toContain('Your email address');
     await submit(root);
     expect(api.send).toHaveBeenCalledOnce();
     const data = api.sent[0]!;
-    expect(data.get('story')).toBe('The checkout button has no name.');
-    expect(data.getAll('p1-symptoms')).toEqual(['nameless-button']);
-    expect(data.get('channel')).toBe('extension');
+    expect(Object.fromEntries(data.entries())).toEqual({
+      mode: 'story',
+      story: 'The checkout button has no name.',
+      'p1-where': 'https://shop.example/checkout',
+      'p1-setup': 'Google Chrome 143 on Windows',
+      meet: 'none',
+      email: 'sam@example.org',
+      follow: 'yes',
+      builder: 'private',
+      credit: 'none',
+      channel: 'extension',
+    });
     const heading = $(root, '#sent-title');
     expect(document.activeElement).toBe(heading);
     expect(root.textContent).toContain('AP-2650-KTQC');
-    expect(root.textContent).toContain('We emailed your case number to sam@example.org.');
-    expect(page.dirty).toBe(false);
+    expect(root.textContent).toContain('We emailed it to sam@example.org.');
+    // Until Done, only the receipt is kept: the request itself is gone from the device.
+    const receipt = await kept(api);
+    expect(receipt?.sent).toEqual({ caseNumber: 'AP-2650-KTQC', autoReply: 'sent', email: 'sam@example.org' });
+    expect(receipt?.answers.story).toBe('');
+    expect(api.drafts.entries.get(draftKeys(TAB).pictures)).toEqual([]);
+
+    $<HTMLButtonElement>(root, '#sent-done').click();
+    await wait(5);
+    expect(await kept(api)).toBeNull();
+    expect(api.back).toHaveBeenCalledOnce();
+    expect(panel.finished).toBe(true);
+  });
+
+  it('shows the case number again when the popup opens before Done', async () => {
+    const draft = { ...newDraft('', ''), sent: { caseNumber: 'AP-2650-KTQC', autoReply: 'no-email', email: '' } };
+    const { root, panel } = render(fakeApi(), { draft });
+    await panel.start();
+    expect(root.querySelector('#help-form')).toBeNull();
+    expect($(root, '.case').textContent).toBe('AP-2650-KTQC');
   });
 
   it('puts the API’s field errors on the right fields', async () => {
@@ -614,9 +761,10 @@ describe('help page', () => {
     await submit(root);
     expect($(root, '#where-error').textContent).toBe('Error: Keep this under 1,000 characters');
     expect($(root, '#where').getAttribute('aria-invalid')).toBe('true');
+    expect($<HTMLDetailsElement>(root, '#more').open).toBe(true);
   });
 
-  it('offers email instead when sending fails', async () => {
+  it('offers email instead when sending fails, and keeps the answers', async () => {
     const api = fakeApi({ send: vi.fn(async () => ({ ok: false, reason: 'network' }) as const) });
     const { root } = render(api);
     type(root, 'story', 'Something broke.');
@@ -627,23 +775,45 @@ describe('help page', () => {
     const mail = alert.querySelector<HTMLAnchorElement>('a.btn')!;
     expect(mail.href.startsWith(`mailto:${rules.email}?subject=Help%20request&body=`)).toBe(true);
     expect(decodeURIComponent(mail.href)).toContain('Something broke.');
-    // The answers are still there to send again.
     expect($<HTMLTextAreaElement>(root, '#story').value).toBe('Something broke.');
+    const draft = await kept(api);
+    expect(draft?.answers.story).toBe('Something broke.');
+    expect(draft?.sendingSince).toBeNull();
   });
 
-  it('records, shows the recording to check and trim, then sends exactly that', async () => {
+  it('warns when the popup closed while the request was sending', async () => {
+    const draft = newDraft('https://shop.example/checkout', 'Chrome');
+    draft.answers.story = 'Something broke.';
+    draft.sendingSince = Date.now() - 5000;
     const api = fakeApi();
-    const { root, page } = render(api);
+    const { root, panel } = render(api, { draft });
+    await panel.start();
+    const alert = $(root, '.alert');
+    expect(alert.hidden).toBe(false);
+    expect(alert.textContent).toContain('This closed while your request was sending, so it may have reached us.');
+    expect((await kept(api))?.sendingSince).toBeNull();
+  });
+
+  it('records: keeps the request first, gets out of the way, then shows the recording to check and trim, and sends exactly that', async () => {
+    const api = fakeApi();
+    const { root, panel } = render(api);
     $<HTMLButtonElement>(root, '#record-start').click();
     await wait(10);
     expect(api.startRecording).toHaveBeenCalledOnce();
+    // The request said it has a recording before the recording started: the popup may close any moment.
+    const firstSave = vi.mocked(api.saveDraft).mock.calls.findIndex(([draft]) => draft?.recording === true);
+    expect(firstSave).toBeGreaterThanOrEqual(0);
+    expect(vi.mocked(api.saveDraft).mock.invocationCallOrder[firstSave]!).toBeLessThan(vi.mocked(api.startRecording).mock.invocationCallOrder[0]!);
+    expect(api.close).toHaveBeenCalledOnce();
     expect($(root, '#record-status').textContent).toContain('Alt+Shift+S');
     expect($(root, '#record-stop').hidden).toBe(false);
 
-    await page.recordingStopped('asked');
-    expect(api.recordingTaken).toHaveBeenCalled();
+    await panel.recordingStopped();
     expect($(root, '#preview').hidden).toBe(false);
     expect(document.activeElement).toBe($(root, '#preview-title'));
+    expect($(root, '#record-status').textContent).toBe('Recording stopped.');
+    // Text boxes are blurred, but the rest of the page is not.
+    expect($(root, '#personal-hint').hidden).toBe(false);
     const start = $<HTMLInputElement>(root, '#trim-start');
     const end = $<HTMLInputElement>(root, '#trim-end');
     expect(end.max).toBe('5');
@@ -653,7 +823,9 @@ describe('help page', () => {
     end.dispatchEvent(new Event('input', { bubbles: true }));
     expect(start.getAttribute('aria-valuetext')).toBe('2 seconds');
     expect($(root, '#trim-summary').textContent).toMatch(/^Sends 0:02: from 0:02 to 0:04\. About \d+ KB\.$/);
-    expect([...root.querySelectorAll('#send-list li')].map((li) => li.textContent)).toContain('Your recording (0:02)');
+    expect($(root, '#send-summary').textContent).toContain('a 0:02 recording');
+    await wait(5);
+    expect((await kept(api))?.trim).toEqual({ start: 2, end: 4 });
 
     type(root, 'story', 'Watch the recording.');
     await submit(root);
@@ -666,15 +838,82 @@ describe('help page', () => {
     expect(uploaded.size).toBeGreaterThan(8 * 1000);
     expect(uploaded.size).toBeLessThan(9 * 1000 + 1000);
     expect(api.sent[0]!.get('recording')).toBe('recordings/r.webm');
+    // Sent: the recorder lets go of it.
     expect(api.dropRecording).toHaveBeenCalled();
   });
 
+  it('picks up where it was when the popup opens again: answers, pictures, the recording and its trim', async () => {
+    const draft = newDraft('https://shop.example/checkout', 'Chrome');
+    draft.answers.story = 'The total changes at the last step.';
+    draft.answers.credit = 'handle';
+    draft.answers.creditName = 'Sam';
+    draft.pictures = [{ dataUrl: PICTURE, name: 'page-1.jpg' }];
+    draft.recording = true;
+    draft.trim = { start: 1, end: 3 };
+    // Handed over before: no news about why it stopped.
+    const api = fakeApi({
+      collectRecording: vi.fn(async () => ({
+        frames: fakeFrames(),
+        track: { codecId: 'V_VP8', width: 640, height: 360 } as const,
+        durationMs: 5000,
+        stopped: null,
+      })),
+    });
+    const { root, panel } = render(api, { draft });
+    expect($<HTMLTextAreaElement>(root, '#story').value).toBe('The total changes at the last step.');
+    expect($<HTMLInputElement>(root, '#credit-handle').checked).toBe(true);
+    expect($<HTMLInputElement>(root, '#creditName').value).toBe('Sam');
+    expect($(root, '#creditName-field').hidden).toBe(false);
+    expect($(root, '#discard').hidden).toBe(false);
+    await panel.start();
+    expect(root.querySelectorAll('#picture-list li')).toHaveLength(1);
+    expect($(root, '#preview').hidden).toBe(false);
+    expect($<HTMLInputElement>(root, '#trim-start').value).toBe('1');
+    expect($<HTMLInputElement>(root, '#trim-end').value).toBe('3');
+    expect($(root, '#record-status').textContent).toBe('');
+    expect(document.activeElement).not.toBe($(root, '#preview-title'));
+  });
+
+  it('shows the recording under way when the popup opens on the recorded tab', async () => {
+    const draft = newDraft('https://shop.example/checkout', 'Chrome');
+    draft.recording = true;
+    const api = fakeApi({
+      recordStatus: vi.fn(async () => ({ recording: true, tabId: TAB, thisTab: false, elapsedMs: 4000, paused: false, maxSeconds: 180, shortcut: 'Alt+Shift+S' })),
+    });
+    const { root, panel } = render(api, { draft });
+    await panel.start();
+    expect($(root, '#record-stop').hidden).toBe(false);
+    expect($(root, '#record-start').hidden).toBe(true);
+    expect(api.collectRecording).not.toHaveBeenCalled();
+    $<HTMLButtonElement>(root, '#record-stop').click();
+    expect(api.stopRecording).toHaveBeenCalledOnce();
+  });
+
+  it('says when the recording was lost', async () => {
+    const draft = newDraft('https://shop.example/checkout', 'Chrome');
+    draft.recording = true;
+    const api = fakeApi({ collectRecording: vi.fn(async () => null) });
+    const { root, panel } = render(api, { draft });
+    await panel.start();
+    expect($(root, '#record-status').textContent).toBe('The recording was lost. Please record it again.');
+    expect($(root, '#preview').hidden).toBe(true);
+    expect((await kept(api))?.recording ?? false).toBe(false);
+  });
+
   it('can send without the recording when it does not upload', async () => {
-    const api = fakeApi({ upload: vi.fn(async () => ({ ok: false, reason: 'network' }) as const) });
-    const { root, page } = render(api);
+    const api = fakeApi({
+      upload: vi.fn(async () => ({ ok: false, reason: 'network' }) as const),
+      collectRecording: vi.fn(async () => ({
+        frames: fakeFrames(),
+        track: { codecId: 'V_VP8', width: 640, height: 360 } as const,
+        durationMs: 5000,
+        stopped: 'time' as const,
+      })),
+    });
+    const { root, panel } = render(api);
     $<HTMLButtonElement>(root, '#record-start').click();
     await wait(10);
-    await page.recordingStopped('time');
+    await panel.recordingStopped();
     expect($(root, '#record-status').textContent).toBe('Recording stopped at the 3-minute limit.');
     type(root, 'story', 'Watch the recording.');
     await submit(root);
@@ -690,28 +929,45 @@ describe('help page', () => {
 
   it('deletes a recording when asked, and tells the recorder', async () => {
     const api = fakeApi();
-    const { root, page } = render(api);
+    const { root, panel } = render(api);
     $<HTMLButtonElement>(root, '#record-start').click();
     await wait(10);
-    await page.recordingStopped('asked');
+    await panel.recordingStopped();
     $<HTMLButtonElement>(root, '#record-delete').click();
     expect($(root, '#preview').hidden).toBe(true);
     expect(api.dropRecording).toHaveBeenCalled();
     expect(document.activeElement).toBe($(root, '#record-start'));
+    await wait(5);
+    expect(await kept(api)).toBeNull();
   });
 
-  it('explains how to allow recording when the browser says no', async () => {
+  it('explains how to allow recording when the browser says no, and keeps no recording', async () => {
     const api = fakeApi({ startRecording: vi.fn(async () => ({ ok: false, reason: 'no-permission' }) as const) });
     const { root } = render(api);
     $<HTMLButtonElement>(root, '#record-start').click();
     await wait(10);
     expect($(root, '#record-status').textContent).toBe(
-      "To record, go to the page, press the TestProduct button in your browser's toolbar, and choose Show us where it hurts. You'll come back here. Then press Start recording again.",
+      'To record this page, close this, press the TestProduct button in the toolbar again, and try once more.',
     );
     expect($(root, '#record-stop').hidden).toBe(true);
+    expect(api.close).not.toHaveBeenCalled();
+    expect(await kept(api)).toBeNull();
   });
 
-  it('takes pictures of the page, describes them, and removes them', async () => {
+  it('cannot record or take a picture while another tab is recorded', async () => {
+    const api = fakeApi({
+      recordStatus: vi.fn(async () => ({ recording: true, tabId: 99, thisTab: false, elapsedMs: 0, paused: false, maxSeconds: 180, shortcut: '' })),
+    });
+    const { root, panel } = render(api);
+    await panel.start();
+    expect($<HTMLButtonElement>(root, '#record-start').disabled).toBe(true);
+    expect($<HTMLButtonElement>(root, '#picture-take').disabled).toBe(true);
+    expect($(root, '#record-status').textContent).toBe('Another tab is being recorded for a help request. Stop that recording first.');
+    panel.otherTabRecording(false);
+    expect($<HTMLButtonElement>(root, '#record-start').disabled).toBe(false);
+  });
+
+  it('takes pictures of the page, keeps them, describes them, and removes them', async () => {
     const api = fakeApi();
     const { root } = render(api);
     $<HTMLButtonElement>(root, '#picture-take').click();
@@ -720,14 +976,28 @@ describe('help page', () => {
     await wait(10);
     const images = root.querySelectorAll<HTMLImageElement>('#picture-list img');
     expect([...images].map((img) => img.alt)).toEqual(['Picture 1, of the page', 'Picture 2, of the page']);
+    expect($(root, '#personal-hint').hidden).toBe(false);
+    expect((await kept(api))?.pictures).toHaveLength(2);
     const remove = root.querySelectorAll<HTMLButtonElement>('#picture-list button');
-    expect(remove[0]!.textContent).toBe('Remove picture 1');
+    expect(remove[0]!.getAttribute('aria-label')).toBe('Remove picture 1');
     remove[0]!.click();
     expect(root.querySelectorAll('#picture-list li')).toHaveLength(1);
     expect($(root, '#pictures-status').textContent).toBe('Picture 1 removed. 1 picture left.');
+    await wait(5);
+    expect((await kept(api))?.pictures).toHaveLength(1);
     type(root, 'story', 'See the picture.');
     await submit(root);
     expect(api.sent[0]!.getAll('files')).toHaveLength(1);
+  });
+
+  it('says so when the pictures cannot be kept while the popup is closed', async () => {
+    const api = fakeApi({ saveDraft: vi.fn(async (_draft, withPictures: boolean) => !withPictures) });
+    const { root } = render(api);
+    $<HTMLButtonElement>(root, '#picture-take').click();
+    await wait(10);
+    expect($(root, '#pictures-status').textContent).toBe(
+      "These pictures can't be kept while this is closed. Send your request before you click away.",
+    );
   });
 
   it('holds to the picture limits', async () => {
@@ -740,12 +1010,36 @@ describe('help page', () => {
     type(root, 'story', 'Pictures.');
     await submit(root);
     expect(api.send).not.toHaveBeenCalled();
-    expect($(root, '#pictures-error').textContent).toBe(`Error: ${'Send up to 6 pictures at a time. You can reply to your confirmation email with more.'}`);
+    expect($(root, '#pictures-error').textContent).toBe('Error: Send up to 6 pictures at a time. You can reply to your confirmation email with more.');
+  });
+
+  it('deletes the whole request, after asking', async () => {
+    const api = fakeApi();
+    const { root, panel } = render(api);
+    type(root, 'story', 'Never mind.');
+    $<HTMLButtonElement>(root, '#picture-take').click();
+    await wait(10);
+    $<HTMLButtonElement>(root, '#discard').click();
+    const confirm = $(root, '#discard-confirm');
+    expect(confirm.hidden).toBe(false);
+    expect(confirm.getAttribute('role')).toBe('group');
+    expect(document.activeElement).toBe($(root, '#discard-no'));
+    $<HTMLButtonElement>(root, '#discard-no').click();
+    expect(confirm.hidden).toBe(true);
+    expect(document.activeElement).toBe($(root, '#discard'));
+
+    $<HTMLButtonElement>(root, '#discard').click();
+    $<HTMLButtonElement>(root, '#discard-yes').click();
+    await wait(10);
+    expect(await kept(api)).toBeNull();
+    expect(api.drafts.entries.size).toBe(0);
+    expect(api.dropRecording).toHaveBeenCalled();
+    expect(api.back).toHaveBeenCalledOnce();
+    expect(panel.finished).toBe(true);
   });
 
   it('works without a linked page: nothing to record or picture', () => {
-    const { root } = render(fakeApi(), { tabId: null, address: '' });
-    expect(root.textContent).toContain('No page is linked to this request.');
+    const { root } = render(fakeApi(), { source: { tabId: null, address: '' } });
     expect($<HTMLButtonElement>(root, '#record-start').disabled).toBe(true);
     expect($<HTMLButtonElement>(root, '#picture-take').disabled).toBe(true);
   });

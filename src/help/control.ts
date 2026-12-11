@@ -17,17 +17,22 @@ import {
   STOP_RECORDING_COMMAND,
 } from '@/lib/messages';
 import { loadRecordingRules } from '@/rules/help';
+import { removeDraftOf } from './session-drafts';
 
 /**
- * "Show us where it hurts", the background worker's part.
+ * "Report issue", the background worker's part.
  *
- * The requester fills in the help page (an extension page in its own tab). To
- * record or picture the page they came from, the help page asks here. This
- * module gets the browser's permission for that one tab, has its text fields
- * blurred, and asks the offscreen document to capture it. It also pauses the
- * recording while a new page loads (until that page's fields are blurred),
- * shows the "Recording" bar on the page, and stops when asked, at a limit, or
- * when either tab closes.
+ * The requester fills in the help form in the toolbar popup. To record or
+ * picture the tab, the popup asks here. This module gets the browser's
+ * permission for that one tab, has its text fields blurred, and asks the
+ * offscreen document to capture it. It also pauses the recording while a new
+ * page loads (until that page's fields are blurred), shows the "Recording" bar
+ * on the page, and stops when asked, at a limit, or when the tab closes.
+ *
+ * The popup closes while the requester shows the problem on the page. When
+ * the recording stops, this opens the popup again to show it, or, where the
+ * browser won't, has the page say where it is. The offscreen document keeps
+ * the recording until the request is sent or deleted, or its tab closes.
  *
  * Recording is Chrome only (tab capture and offscreen documents). The worker
  * may be stopped by the browser at any time, so what it must remember lives
@@ -68,14 +73,13 @@ export async function recordingTabId(): Promise<number | null> {
 
 /** Requests only the extension's own pages may make: never a content script in a web page. */
 const FROM_OUR_PAGES_ONLY: ReadonlySet<HelpRequest['type']> = new Set([
-  'help-open',
   'help-record-start',
-  'help-recording-taken',
   'help-recording-drop',
+  'help-recording-seen',
   'help-picture',
 ]);
 
-/** Handles a request from the help page, the popup, the recording bar or the field blur script. */
+/** Handles a request from the popup, the recording bar or the field blur script. */
 export async function handleHelpRequest(
   message: HelpRequest,
   sender: { tab?: { id?: number }; frameId?: number; url?: string },
@@ -83,22 +87,19 @@ export async function handleHelpRequest(
   const senderTab = sender.tab?.id;
   if (FROM_OUR_PAGES_ONLY.has(message.type) && !sender.url?.startsWith(browser.runtime.getURL('/'))) return fail('failed');
   switch (message.type) {
-    case 'help-open':
-      await openHelpPage(message.tabId);
-      return true;
     case 'help-record-start':
-      if (senderTab === undefined) return fail('failed');
-      return startRecording(message.tabId, senderTab);
+      return startRecording(message.tabId);
     case 'help-record-stop':
       await stopRecording('asked');
       return true;
     case 'help-record-status':
       return recordStatus(senderTab);
-    case 'help-recording-taken':
-      await closeOffscreenIfIdle();
-      return true;
     case 'help-recording-drop':
-      if (senderTab !== undefined) await dropRecordingOf(senderTab);
+      await dropRecordingOf(message.tabId);
+      return true;
+    case 'help-recording-seen':
+      // The popup shows the recording: the page's note about it can go.
+      await sendBar(message.tabId, null);
       return true;
     case 'help-picture':
       return takePicture(message.tabId);
@@ -124,11 +125,10 @@ export async function handleOffscreenEvent(message: OffscreenEvent): Promise<voi
   // 'offscreen-alive' needs nothing: receiving it keeps this worker awake.
 }
 
-/** A tab closed: stop recording it, or drop a recording its help page was waiting for. */
+/** A tab closed: its help request goes with it, recording and all. */
 export async function onTabRemoved(tabId: number): Promise<void> {
-  const current = await currentFlag();
-  if (current?.tabId === tabId) await stopRecording('tab-closed');
-  else await dropRecordingOf(tabId);
+  await dropRecordingOf(tabId, 'tab-closed');
+  await removeDraftOf(tabId);
 }
 
 /** The browser started or the extension was updated: no recording can still be running. */
@@ -144,7 +144,7 @@ export async function stopRecording(reason: StopReason): Promise<void> {
   if (!current) return;
   stopping = (async () => {
     clearTimeout(resumeTimer);
-    const status = await sendOffscreen<OffscreenStatus>({ target: 'offscreen', type: 'offscreen-stop' });
+    const status = await sendOffscreen<OffscreenStatus>({ target: 'offscreen', type: 'offscreen-stop', reason });
     flag = null;
     await clearRecordingFlag().catch(() => undefined);
     await blurTab(current.tabId, false);
@@ -157,7 +157,7 @@ export async function stopRecording(reason: StopReason): Promise<void> {
       durationMs: status?.elapsedMs ?? 0,
     };
     await browser.runtime.sendMessage(event).catch(() => undefined);
-    await focusTab(current.helpTabId);
+    if (reason !== 'tab-closed') await showRecording(current.tabId);
   })();
   try {
     await stopping;
@@ -172,25 +172,48 @@ export async function badgeText(tabId: number, count: number): Promise<{ text: s
   return { text: count > 0 ? String(Math.min(count, 99)) : '', color: '#101828' };
 }
 
-// ── Opening the help page ────────────────────────────────────────────────
+// ── Back to the popup ────────────────────────────────────────────────────
 
-async function openHelpPage(tabId: number): Promise<void> {
-  const target = await browser.tabs.get(tabId).catch(() => null);
-  if (!target) return;
-  // One help page per tab: bring back the one that is open.
-  const url = browser.runtime.getURL(`/help.html?tab=${tabId}`);
-  const open = await browser.runtime.getContexts({ contextTypes: ['TAB'], documentUrls: [url] }).catch(() => []);
-  const existing = open.find((context) => context.tabId !== undefined && context.tabId >= 0);
-  if (existing?.tabId !== undefined) {
-    await focusTab(existing.tabId);
-    return;
+/**
+ * A recording just stopped: open the popup on its tab, where the requester
+ * checks it and sends it. Chrome opens a popup this way from version 127, and
+ * only in the window in front; otherwise the page says where the recording is.
+ */
+async function showRecording(tabId: number): Promise<void> {
+  const tab = await browser.tabs.get(tabId).catch(() => null);
+  if (!tab) return;
+  // A popup that shows this tab collects the recording itself.
+  if (await popupShows(tab)) return;
+  if (tab.active && typeof browser.action.openPopup === 'function') {
+    try {
+      await browser.action.openPopup({ windowId: tab.windowId });
+      return;
+    } catch {
+      // Not in front, or an older Chrome: the note below says what to do.
+    }
   }
-  await browser.tabs.create({
-    url,
-    windowId: target.windowId,
-    index: target.index + 1,
-    openerTabId: tabId,
-    active: true,
+  await sendBar(tabId, null, true);
+}
+
+/**
+ * True when a popup is open that shows this tab: the toolbar popup over it,
+ * or the popup in a tab of its own, as the tests open it. The toolbar popup
+ * shows the tab in front of the window in front. (Chrome may not say which
+ * window a popup is in.)
+ */
+async function popupShows(tab: { id?: number; active: boolean; windowId: number }): Promise<boolean> {
+  const popupUrl = browser.runtime.getURL('/popup.html');
+  const [contexts, front] = await Promise.all([
+    browser.runtime.getContexts({ contextTypes: ['POPUP', 'TAB'] }).catch(() => []),
+    browser.windows.getLastFocused().catch(() => null),
+  ]);
+  return contexts.some((context) => {
+    if (!context.documentUrl?.startsWith(popupUrl)) return false;
+    if (context.contextType === 'POPUP') {
+      const windowId = context.windowId >= 0 ? context.windowId : front?.id;
+      return tab.active && windowId === tab.windowId;
+    }
+    return new URL(context.documentUrl).searchParams.get('tabId') === String(tab.id);
   });
 }
 
@@ -200,7 +223,7 @@ function fail(reason: HelpFailure): { ok: false; reason: HelpFailure } {
   return { ok: false, reason };
 }
 
-async function startRecording(tabId: number, helpTabId: number): Promise<HelpResult> {
+async function startRecording(tabId: number): Promise<HelpResult> {
   if (!captureSupported()) return fail('unsupported');
   if ((await currentFlag()) || pictureTabId !== null || stopping) return fail('busy');
   if (!(await browser.tabs.get(tabId).catch(() => null))) return fail('tab-gone');
@@ -211,12 +234,13 @@ async function startRecording(tabId: number, helpTabId: number): Promise<HelpRes
   if (!streamId) return fail('no-permission');
 
   // Blur first: the recording must never see a field before it is blurred.
-  flag = { tabId, helpTabId, startedAt: Date.now() };
+  flag = { tabId, startedAt: Date.now() };
   await saveRecordingFlag(flag);
   await blurTab(tabId, true);
 
   await ensureOffscreen();
-  const started = await sendOffscreen<OffscreenStatus>({ target: 'offscreen', type: 'offscreen-record', streamId, owner: helpTabId });
+  // The recording belongs to the tab's help request: a new one replaces any recording held for it.
+  const started = await sendOffscreen<OffscreenStatus>({ target: 'offscreen', type: 'offscreen-record', streamId, owner: tabId });
   if (!started?.ok) {
     flag = null;
     await clearRecordingFlag().catch(() => undefined);
@@ -225,7 +249,7 @@ async function startRecording(tabId: number, helpTabId: number): Promise<HelpRes
     return fail('failed');
   }
   await setBadge(tabId, BADGE_RECORDING, BADGE_RECORDING_COLOR);
-  await focusTab(tabId);
+  // The popup asked from this tab, which is in front: it closes itself, so the requester can use the page.
   await sendBar(tabId, await recordStatus(tabId));
   return { ok: true };
 }
@@ -272,15 +296,13 @@ async function resume(tabId: number): Promise<void> {
   await sendBar(tabId, await recordStatus(tabId));
 }
 
-/** The help page in `helpTabId` no longer wants its recording (deleted, or the tab closed). */
-async function dropRecordingOf(helpTabId: number): Promise<void> {
-  const current = await currentFlag();
-  if (current?.helpTabId === helpTabId) {
-    // Its help page went away while recording: nobody can check or send this recording.
-    await stopRecording('asked');
-  }
+/** The help request for `tabId` was sent or deleted, or its tab closed: its recording can go. */
+async function dropRecordingOf(tabId: number, reason: StopReason = 'asked'): Promise<void> {
+  if ((await currentFlag())?.tabId === tabId) await stopRecording(reason);
+  // The note that a recording is saved, if the page shows one.
+  if (reason !== 'tab-closed') await sendBar(tabId, null);
   if (!(await hasOffscreen())) return;
-  await sendOffscreen({ target: 'offscreen', type: 'offscreen-discard', owner: helpTabId });
+  await sendOffscreen({ target: 'offscreen', type: 'offscreen-discard', owner: tabId });
   await closeOffscreenIfIdle();
 }
 
@@ -323,8 +345,8 @@ async function blurTab(tabId: number, on: boolean): Promise<void> {
   if (on) await new Promise((resolve) => setTimeout(resolve, BLUR_SETTLE_MS));
 }
 
-async function sendBar(tabId: number, status: RecordStatus | null): Promise<void> {
-  const message: BarRequest = { type: 'recording-bar', status };
+async function sendBar(tabId: number, status: RecordStatus | null, saved = false): Promise<void> {
+  const message: BarRequest = { type: 'recording-bar', status, ...(saved ? { saved } : {}) };
   await browser.tabs.sendMessage(tabId, message, { frameId: 0 }).catch(() => undefined);
 }
 
@@ -344,15 +366,6 @@ async function restoreBadge(tabId: number): Promise<void> {
   const open = isPageState(state) && !state.paused ? state.findings.filter((f) => f.status === 'open').length : 0;
   const badge = await badgeText(tabId, open);
   await setBadge(tabId, badge.text, badge.color);
-}
-
-async function focusTab(tabId: number): Promise<void> {
-  try {
-    const tab = await browser.tabs.update(tabId, { active: true });
-    if (tab?.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true });
-  } catch {
-    // The tab closed.
-  }
 }
 
 async function hasOffscreen(): Promise<boolean> {
@@ -391,7 +404,7 @@ function offscreenInUse(): boolean {
   return Boolean(flag) || pictureTabId !== null || creating !== null || closing !== null;
 }
 
-/** Closes the offscreen document when nothing needs it: no recording, none waiting for its help page, no picture. */
+/** Closes the offscreen document when nothing needs it: no recording, none held for a request, no picture. */
 async function closeOffscreenIfIdle(): Promise<void> {
   if (offscreenInUse() || !(await hasOffscreen()) || (await currentFlag())) return;
   const status = await sendOffscreen<OffscreenStatus>({ target: 'offscreen', type: 'offscreen-status' });

@@ -8,6 +8,10 @@
  * focused element is under it, it moves to the top left corner, so it never
  * hides what the keyboard is on. It is in the recording too: the requester
  * sees what the viewer will see.
+ *
+ * After the recording, the toolbar popup opens again to show it. Where the
+ * browser won't open it by itself, the bar becomes a note saying where the
+ * recording is, with a Close button.
  */
 import { ATTR_UI, RECORDING_BAR_TAG } from '@/lib/ns';
 import type { RecordStatus } from '@/lib/messages';
@@ -74,7 +78,8 @@ const CSS = /* css */ `
   background: #f97066;
 }
 .time { font-variant-numeric: tabular-nums; }
-.stop {
+.text { flex: 1 1 200px; }
+.act {
   min-height: 36px;
   padding: 6px 14px;
   border: 2px solid ${BADGE.ring};
@@ -84,7 +89,7 @@ const CSS = /* css */ `
   font: inherit;
   cursor: pointer;
 }
-.stop:focus-visible {
+.act:focus-visible {
   outline: 3px solid ${BADGE.ring};
   outline-offset: 2px;
 }
@@ -102,8 +107,8 @@ const CSS = /* css */ `
 @media (forced-colors: active) {
   .bar { border-color: CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
   .dot { background: CanvasText; forced-color-adjust: none; }
-  .stop { border-color: ButtonText; background: ButtonFace; color: ButtonText; }
-  .stop:focus-visible { outline-color: Highlight; }
+  .act { border-color: ButtonText; background: ButtonFace; color: ButtonText; }
+  .act:focus-visible { outline-color: Highlight; }
 }
 `;
 
@@ -111,6 +116,8 @@ export interface RecordingBarOptions {
   readonly onStop: () => void;
   /** Say how much time is left when this many seconds remain. */
   readonly warnSecondsLeft: number;
+  /** The product's name, for the note that says where the recording is. */
+  readonly product: string;
 }
 
 export class RecordingBar {
@@ -122,6 +129,8 @@ export class RecordingBar {
   /** `performance.now()` minus the time recorded so far. */
   private origin = 0;
   private status: RecordStatus | null = null;
+  /** What the bar shows: the recording in progress, or the note that it is saved. */
+  private mode: 'recording' | 'saved' | null = null;
   private warned = false;
   private atTop = false;
   private readonly onFocus = () => this.place();
@@ -135,7 +144,12 @@ export class RecordingBar {
     return this.host?.isConnected ?? false;
   }
 
+  get showing(): 'recording' | 'saved' | null {
+    return this.shown ? this.mode : null;
+  }
+
   show(status: RecordStatus): void {
+    if (this.showing === 'saved') this.hide();
     const first = !this.shown;
     this.status = status;
     this.origin = performance.now() - status.elapsedMs;
@@ -145,6 +159,24 @@ export class RecordingBar {
     this.timer = setInterval(() => this.tick(), 1000);
   }
 
+  /** The note that the recording is saved, and that the toolbar button shows it. */
+  saved(): void {
+    this.hide();
+    const doc = this.doc;
+    const close = h(doc, 'button', { type: 'button', class: 'act' }, S.barClose);
+    close.addEventListener('click', () => this.hide());
+    this.mount(
+      'saved',
+      h(doc, 'div', { class: 'bar', role: 'region', 'aria-label': S.barSavedLabel }, h(doc, 'span', { class: 'text' }, S.barSaved(this.options.product)), close),
+      S.barSaved(this.options.product),
+    );
+  }
+
+  /** The recording ended: the bar goes, unless it has become the note. */
+  endRecording(): void {
+    if (this.mode === 'recording') this.hide();
+  }
+
   hide(): void {
     clearInterval(this.timer);
     this.timer = undefined;
@@ -152,6 +184,10 @@ export class RecordingBar {
     this.host?.remove();
     this.host = null;
     this.status = null;
+    this.mode = null;
+    this.label = null;
+    this.time = null;
+    this.live = null;
     this.warned = false;
     this.atTop = false;
   }
@@ -181,6 +217,28 @@ export class RecordingBar {
 
   private build(status: RecordStatus): void {
     const doc = this.doc;
+    this.label = h(doc, 'span', {}, S.barText);
+    this.time = h(doc, 'span', { class: 'time' });
+    const stop = h(doc, 'button', { type: 'button', class: 'act' }, S.barStop);
+    stop.addEventListener('click', () => this.options.onStop());
+    this.mount(
+      'recording',
+      h(
+        doc,
+        'div',
+        { class: 'bar', role: 'region', 'aria-label': S.barLabel },
+        h(doc, 'span', { class: 'dot', 'aria-hidden': 'true' }),
+        this.label,
+        this.time,
+        stop,
+      ),
+      S.saidBarStarted(status.shortcut),
+    );
+  }
+
+  /** Puts the bar on the page, last, and says `said` once, politely. */
+  private mount(mode: 'recording' | 'saved', bar: HTMLElement, said: string): void {
+    const doc = this.doc;
     const host = doc.createElement(RECORDING_BAR_TAG);
     host.setAttribute(ATTR_UI, 'recording-bar');
     host.style.cssText = hostStyle(false);
@@ -193,29 +251,16 @@ export class RecordingBar {
     } catch {
       shadow.append(h(doc, 'style', {}, CSS));
     }
-    this.label = h(doc, 'span', {}, S.barText);
-    this.time = h(doc, 'span', { class: 'time' });
-    this.live = h(doc, 'p', { class: 'vh', 'aria-live': 'polite' });
-    const stop = h(doc, 'button', { type: 'button', class: 'stop' }, S.barStop);
-    stop.addEventListener('click', () => this.options.onStop());
-    shadow.append(
-      h(
-        doc,
-        'div',
-        { class: 'bar', role: 'region', 'aria-label': S.barLabel },
-        h(doc, 'span', { class: 'dot', 'aria-hidden': 'true' }),
-        this.label,
-        this.time,
-        stop,
-      ),
-      this.live,
-    );
+    const live = h(doc, 'p', { class: 'vh', 'aria-live': 'polite' });
+    shadow.append(bar, live);
     (doc.body ?? doc.documentElement).append(host);
     this.host = host;
+    this.live = live;
+    this.mode = mode;
     doc.addEventListener('focusin', this.onFocus, true);
     // Read once, after the bar is in place.
     setTimeout(() => {
-      if (this.live) this.live.textContent = S.saidBarStarted(status.shortcut);
+      if (this.live === live) live.textContent = said;
     }, 300);
   }
 

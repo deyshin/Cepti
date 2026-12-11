@@ -2,18 +2,26 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { EXTENSION_OUTPUT, expect, launcher, openOptions, openPanel, openPopup, activeTabId, test } from './harness';
 
-/** The practice's addresses, which only the help page uses: see src/help/client.ts. */
+/** The practice's addresses, which only the help form uses: see src/help/client.ts. */
 const HELP = JSON.parse(readFileSync(new URL('../../src/rules/help.json', import.meta.url), 'utf8')) as {
   site: string;
   intake: { endpoint: string; uploadEndpoint: string };
 };
 
-/** The script the help page loads, as a path in the package ('chunks/help-….js'). */
-function helpPageScript(): string {
-  const html = readFileSync(join(EXTENSION_OUTPUT, 'help.html'), 'utf8');
+/** The popup's script, as a path in the package ('chunks/popup-….js'). */
+function popupScript(): string {
+  const html = readFileSync(join(EXTENSION_OUTPUT, 'popup.html'), 'utf8');
   const scripts = [...html.matchAll(/<script[^>]*\ssrc="\/([^"]+)"/g)].map((m) => m[1]!);
   expect(scripts).toHaveLength(1);
   return scripts[0]!;
+}
+
+/** The help form's script, which the popup loads when the form opens ('chunks/help-form-….js'). */
+function helpFormScript(): string {
+  const popup = readFileSync(join(EXTENSION_OUTPUT, popupScript()), 'utf8');
+  const loads = [...popup.matchAll(/import\(\s*[`'"]\.\/(help-form-[\w-]+\.js)[`'"]\s*\)/g)].map((m) => `chunks/${m[1]!}`);
+  expect(loads).toHaveLength(1);
+  return loads[0]!;
 }
 
 /** Every file the built extension ships, as [relative path, text]. */
@@ -67,20 +75,25 @@ test.describe('privacy: what the built extension is able to do', () => {
     });
   });
 
-  test('ships network code only in the help page, and no code that runs remote code', () => {
+  test('ships network code only in the help form, and no code that runs remote code', () => {
     const files = shippedFiles();
     expect(files.length).toBeGreaterThan(4);
-    // The help page sends a help request when the requester presses Send request. Nothing else
-    // can reach the network: not the content scripts, the background worker, the popup, the
-    // options page or the recorder.
-    const helpScript = helpPageScript();
+    // The help form sends a help request when the requester presses Send request. Nothing else
+    // can reach the network: not the content scripts, the background worker, the rest of the
+    // popup, the options page or the recorder.
+    const helpScript = helpFormScript();
     const network = [/\bfetch\s*\(/, /\bXMLHttpRequest\b/];
     const withNetwork = files.filter(([, text]) => network.some((pattern) => pattern.test(text))).map(([path]) => path);
     expect(withNetwork).toEqual([helpScript]);
-    // No other file loads the help page's script.
+    // Only the popup loads the help form's script, when the form opens.
+    const popup = popupScript();
     for (const [path, text] of files) {
-      if (path !== 'help.html') expect(text.includes(basename(helpScript)), `${path} loads the help page's script`).toBe(false);
+      if (path !== popup) expect(text.includes(basename(helpScript)), `${path} loads the help form's script`).toBe(false);
     }
+    // An unsent help request waits in memory (storage.session) while the popup is closed:
+    // only the popup and the background worker (which lets go of it when its tab closes) use it.
+    const session = files.filter(([, text]) => /storage\.session\b/.test(text)).map(([path]) => path);
+    expect(session.sort()).toEqual(['background.js', popup].sort());
     const forbidden = [
       /\bWebSocket\b/,
       /\bsendBeacon\b/,
@@ -88,7 +101,7 @@ test.describe('privacy: what the built extension is able to do', () => {
       /\bimportScripts\b/,
       /\beval\s*\(/,
       /\bnew\s+Function\b/,
-      /storage\.(sync|session|managed)\b/,
+      /storage\.(sync|managed)\b/,
       /\bdocument\.cookie\b/,
       /\bindexedDB\b/,
     ];
@@ -136,7 +149,7 @@ test.describe('privacy: what the built extension is able to do', () => {
 });
 
 test.describe('privacy: what the extension does while browsing', () => {
-  test('makes no request of its own on any specimen page, the popup, or the options page', async ({
+  test('makes no request of its own on any specimen page, the popup, its help form, or the options page', async ({
     page,
     server,
     context,
@@ -153,7 +166,11 @@ test.describe('privacy: what the extension does while browsing', () => {
     await panel.getByRole('button', { name: /^Fix all/ }).click();
 
     const popup = await openPopup(context, extensionId, await activeTabId(background));
-    await expect(popup.getByRole('status')).not.toHaveText('Checking this page…');
+    await expect(popup.getByRole('status').first()).not.toHaveText('Checking this page…');
+    // The help form, opened and filled in but not sent.
+    await popup.getByRole('button', { name: 'Report issue' }).click();
+    await popup.getByLabel('What went wrong? (required)').fill('The gift wrap box was ticked for me.');
+    await popup.getByRole('button', { name: 'Back to the findings' }).click();
     const options = await openOptions(context, extensionId);
     await expect(options.getByRole('heading', { level: 1 })).toBeVisible();
 
@@ -187,6 +204,8 @@ test.describe('privacy: what the extension does while browsing', () => {
       expect(Object.keys(value as object).sort()).toEqual(['s', 't', 'v']);
     }
     expect(await background.evaluate(() => chrome.storage.sync.get(null))).toEqual({});
+    // No help request was started, so none is kept in memory either.
+    expect(await background.evaluate(() => chrome.storage.session.get(null))).toEqual({});
   });
 
   test('ignores what the visitor types, even when it is full of trigger phrases', async ({ page, server }) => {

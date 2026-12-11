@@ -1,5 +1,5 @@
 /**
- * `import.meta.env.HELP`: true in builds that have "Show us where it hurts".
+ * `import.meta.env.HELP`: true in builds that have "Report issue".
  *
  * The feature is built for Chromium browsers for now: recording needs tab
  * capture and an offscreen document, and the intake API accepts an extension

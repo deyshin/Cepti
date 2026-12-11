@@ -3,52 +3,49 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Requests from the help form (a help request and its recording) name no page they came from. -->
+    <meta name="referrer" content="no-referrer" />
     <!-- The product name is added by main.ts from src/brand.ts. -->
     <title>Findings on this page</title>
   </head>
   <body class="root popup">
     <header class="page-head">
-      <img src="/icon.svg" alt="" width="28" height="28" />
+      <img src="/icon.svg" alt="" width="24" height="24" />
       <h1 class="page-title" id="title">Findings</h1>
+      <button class="btn btn-quiet" type="button" id="open-settings">Settings</button>
     </header>
 
-    <main class="page-main">
-      <section aria-labelledby="page-heading">
-        <h2 class="section-title" id="page-heading">This page</h2>
-        <p class="status" id="status" role="status">Checking this page…</p>
+    <main class="page-main" id="findings-view" hidden>
+      <section class="findings" aria-labelledby="page-heading">
+        <h2 class="vh" id="page-heading">This page</h2>
+        <div class="status-row">
+          <p class="status" id="status" role="status">Checking this page…</p>
+          <button class="btn btn-primary" type="button" id="fix-all" hidden></button>
+        </div>
         <p class="hint" id="hint" hidden></p>
         <ol class="list" id="list" role="list"></ol>
-        <div class="bulk">
-          <button class="btn btn-primary" type="button" id="fix-all" hidden></button>
-          <button class="btn" type="button" id="show-hidden" hidden></button>
-        </div>
+        <button class="btn btn-quiet" type="button" id="show-hidden" hidden></button>
       </section>
 
-      <section aria-labelledby="help-heading" id="help-section" hidden>
-        <h2 class="section-title" id="help-heading">Show us where it hurts</h2>
+      <div class="help-entry" id="help-entry" hidden>
+        <button class="btn" type="button" id="help-open" aria-describedby="help-hint">Report issue</button>
         <p class="hint" id="help-hint"></p>
-        <p class="status" id="recording-status" role="status" hidden></p>
-        <div class="bulk">
-          <button class="btn btn-primary" type="button" id="help-open">Show us where it hurts</button>
-          <button class="btn" type="button" id="record-stop" hidden>Stop recording</button>
+        <div class="recording-row" id="recording-row" hidden>
+          <p class="status" id="recording-status" role="status"></p>
+          <button class="btn" type="button" id="record-stop">Stop recording</button>
         </div>
-      </section>
+      </div>
+    </main>
 
+    <!-- "Report issue": the help form, built by help-form.ts when it is opened. -->
+    <main class="page-main help-view" id="help-view" hidden></main>
+
+    <footer class="page-foot" id="foot">
       <div class="check" id="pause-row" hidden>
         <input type="checkbox" id="pause" />
         <label for="pause" id="pause-label">Pause on this site</label>
       </div>
-
-      <details class="group">
-        <summary id="detectors-summary">What to look for</summary>
-        <div id="detectors" role="group" aria-labelledby="detectors-summary"></div>
-      </details>
-    </main>
-
-    <footer class="page-foot">
-      <span class="grow" id="on-device">Everything runs on your device. Nothing is sent anywhere.</span>
-      <button class="btn" type="button" id="report">Report this page</button>
-      <button class="btn" type="button" id="open-settings">Settings</button>
+      <button class="btn btn-quiet" type="button" id="report">Save a report</button>
     </footer>
 
     <script type="module" src="./main.ts"></script>

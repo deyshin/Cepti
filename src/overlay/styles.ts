@@ -347,7 +347,7 @@ button {
 }
 .banner .btn { min-height: 36px; padding: 6px 14px; }
 
-/* ---- Report this page ---------------------------------------------------- */
+/* ---- Save a report ------------------------------------------------------- */
 
 .report {
   position: fixed;

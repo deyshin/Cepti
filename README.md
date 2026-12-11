@@ -12,7 +12,7 @@ Its edge is deceptive *behavior*, not malware or antivirus.
 - Built by [a11ypract.org](https://a11ypract.org), an accessibility practice.
 
 Status: Phase 1 MVP. Thirteen detectors, an on-page overlay, a popup, and an options page.
-In Chrome, also "Show us where it hurts": a help request to the practice, with an optional
+In Chrome, also "Report issue": a help request to the practice, with an optional
 recording or picture of the page.
 
 ## What it detects
@@ -123,11 +123,12 @@ DEON_DIST=../deon/dist npm run test:e2e
 These are hard constraints, not goals. Tests fail if they are broken.
 
 - **Checking runs on your device.** Nothing is sent while you browse. The only network code
-  in the built extension is the help page's script (`src/help/client.ts`), and it sends only
+  in the built extension is the help form's script (`src/help/client.ts`, which the popup
+  loads only when the form opens), and it sends only
   when the requester presses Send request: to the practice's intake API, and a recording to
   the one-time upload address that API hands out, which must be on a host listed in
   `src/rules/help.json`. No cookies, no referrer. Everything else (content
-  scripts, background worker, popup, options page, recorder) has no network API (`fetch`,
+  scripts, background worker, the rest of the popup, options page, recorder) has no network API (`fetch`,
   `XMLHttpRequest`, `WebSocket`, `sendBeacon`, …), and the only outside addresses in the
   package are the practice's. The Firefox and Safari builds have no network code at all.
 - **No analytics, no telemetry, no account.**
@@ -147,10 +148,14 @@ These are hard constraints, not goals. Tests fail if they are broken.
   3. for pages with sale timers: a short hash that stands for the page and timer, the
      seconds shown, and when. That is how a timer that starts over is spotted. Records
      expire after 24 hours and can be deleted from the options page.
-  4. reports you chose to save with "Report this page", until you delete them;
-  5. while a tab is recorded for a help request: which tab, which help page, and when it
-     started. Gone when the recording stops. The recording itself is never stored: it stays
-     in memory until it is sent or deleted.
+  4. reports you chose to save with "Save a report", until you delete them;
+  5. while a tab is recorded for a help request: which tab, and when it started. Gone when
+     the recording stops. The recording itself is never stored: it stays in memory until it
+     is sent or deleted, or its tab closes.
+
+  And one thing in memory only (`chrome.storage.session`, gone when the browser closes): a
+  help request you started and have not sent, with its pictures, so it is still there when
+  you open the popup again. It goes when you send or delete it, or close its tab.
 - **No remote code.** Detector rules ship as local JSON.
 
 The same statement is on the options page.
@@ -166,19 +171,18 @@ src/
   fixes/                   applies and undoes fixes
   overlay/                 shadow-DOM badges, side panel, look-alike banner, recording bar
   content/controller.ts    runs detectors, reconciles findings, drives the overlay
-  report/                  "Report this page": redaction, snapshot, report file
+  report/                  "Save a report": redaction, snapshot, report file
   capture/                 recording: field blur, tab stream, VP8 encoder, WebM writer, trim
-  help/                    "Show us where it hurts": help page, form rules, sending, and
-                           the background worker's part (control.ts)
+  help/                    "Report issue": the help form, its kept draft, form
+                           rules, sending, and the background worker's part (control.ts)
   lib/                     dom, color, selector, text, hostname, punycode, settings, messages
-  ui/                      shared pieces of the popup, options and help pages
+  ui/                      shared pieces of the popup and options pages
   entrypoints/
     content/               content script (glue between the controller and the extension)
     fields.content.ts      blurs text fields in every frame while a tab is recorded (Chrome)
     background/            service worker: toolbar badge per tab, messaging, recording control
-    popup/                 findings for the current tab, a switch per detector, "Fix all"
-    options/               settings page
-    help/                  the help request page (Chrome)
+    popup/                 findings for the current tab, "Fix all", and the help form (Chrome)
+    options/               settings page, with a switch per detector
     offscreen/             the recorder: reads the tab's frames and encodes them (Chrome)
 fixtures/                  one specimen page per detector, plus clean.html and the
                            checkout page the help tests record (fields.html)
@@ -274,7 +278,7 @@ decision first.
 ESLint is left out on purpose for now: its TypeScript support (`typescript-eslint`) does
 not accept TypeScript 7 yet. Strict `tsc` and the convention linter cover that ground.
 
-## Report this page
+## Save a report
 
 For pages that are deceptive, confusing or unclear, or where you could not do what you
 came to do. Open it from the toolbar button or from the list of findings.
@@ -310,33 +314,41 @@ leaves them out, because they are large.
 
 Not part of it yet: sending a report to anyone.
 
-## Show us where it hurts
+## Report issue
 
 Stuck on a page? Ask [Accessibility Practice](https://www.a11ypract.org) for help, with a
 recording or a picture of the page if you like. Chrome (and other Chromium browsers) only.
 
-1. On the page, press the toolbar button and choose **Show us where it hurts**. A help page
-   opens in the next tab. It is the same form as the practice's web form, with the page's
-   address (no query string or fragment) and your browser filled in; change anything.
+1. On the page, press the toolbar button and choose **Report issue**. The form opens
+   in the popup: what went wrong, an optional recording or picture, and your email. The page's
+   address (no query string or fragment) and your browser are filled in under **More
+   choices**, with the rest of the web form's choices; change anything.
 2. Optionally **record the page**: its tab only, picture only (no sound), up to 3 minutes.
-   Text boxes on the page are blurred while it records, in every frame of the page (payment
-   forms framed from another site too) and in shadow roots, closed ones included. Password
-   fields are never touched. A bar at the bottom of the page shows the time and has a Stop button; the popup
-   and `Alt+Shift+S` stop it too. When the tab loads a new page, the recording pauses until
-   that page's fields are blurred. Screen reader speech is not in the recording.
-3. **Check it.** The help page plays the recording back and lets you trim it, in one-second
-   steps. What you see there is exactly what is sent. Or delete it.
-4. Optionally take a **picture of the page** (fields blurred the same way) or add pictures from
-   your computer: up to 6, 4 MB in all.
-5. **Send request.** Nothing leaves the computer before this. A recording goes first, straight
+   The popup closes so you can show the problem. Text boxes on the page are blurred while it
+   records, in every frame of the page (payment forms framed from another site too) and in
+   shadow roots, closed ones included. Password fields are never touched. A bar at the bottom
+   of the page shows the time and has a Stop button; the popup and `Alt+Shift+S` stop it too.
+   When the tab loads a new page, the recording pauses until that page's fields are blurred.
+   Screen reader speech is not in the recording.
+3. **Check it.** When the recording stops, the popup opens again on the form (Chrome 127 and
+   later; otherwise the page says to press the toolbar button). It plays the recording back
+   and lets you trim it, in one-second steps. What you see there is exactly what is sent. Or
+   delete it. A reminder asks you to look for anything personal, like an address, that is not
+   in a text box.
+4. Optionally take a **picture of the page** (fields blurred the same way): up to 6, 4 MB in
+   all. (Pictures from your computer are not offered: choosing a file closes the popup.)
+5. **Send request.** Nothing leaves the computer before this. Keep the popup open until it
+   is sent: closing it stops the send. A recording goes first, straight
    to the practice's private storage at a one-time address the intake API hands out (the API
    itself takes requests of a few megabytes at most). Then the request goes to the same intake
    API as the web form, marked as coming from the extension, with the recording's id. You get
    your case number on screen, and by email if you gave one.
 
 Recording and pictures work only on a tab where you pressed the toolbar button (the browser's
-`activeTab` rule), until that tab goes to another site. If you open the help page some other
-way, it says how to allow it.
+`activeTab` rule), until that tab goes to another site. Otherwise the form says how to allow it.
+
+What you started stays with its tab until you send it or delete it: close the popup, and it
+opens on the form again next time. Close the tab or the browser, and it is gone.
 
 **Settings** are in `src/rules/help.json` (the practice, its intake API and upload hosts, the
 form's limits and choices, which match the web form) and `src/rules/recording.json` (length,
@@ -347,9 +359,9 @@ size, frame rate, codecs, and which fields are blurred).
 - The intake API answers the extension only from the origins listed in its
   `INTAKE_EXTENSION_ORIGINS` setting: add `chrome-extension://<id>` for each published build
   (Chrome Web Store, Edge Add-ons), or sending fails.
-- The upload address comes from `POST /api/intake/upload`, which is not built yet. It takes
-  `type`, `size` and `seconds` and answers `{ ok, uploadUrl, recording }`. Until it exists, a
-  request with a recording offers to send without it.
+- The upload address comes from `POST /api/intake/upload`. It takes `type`, `size` and
+  `seconds` and answers `{ ok, uploadUrl, recording }`. When it cannot (no storage set up,
+  for one), a request with a recording offers to send without it.
 
 ## Safari
 
@@ -361,8 +373,8 @@ last step needs Xcode on a Mac and is untested.
 - **Phase 2: terms and conditions flag.** At sign-up, find the terms, summarize them with
   the browser's built-in model, check them against conditions the user sets, quote the
   clause that conflicts. General information, not legal advice.
-- **Phase 3: report an issue to a11ypract.** Partly built: "Show us where it hurts" sends a
-  help request with a reviewed, trimmed recording (Chrome). "Report this page" still saves a
+- **Phase 3: report an issue to a11ypract.** Partly built: "Report issue" sends a
+  help request with a reviewed, trimmed recording (Chrome). "Save a report" still saves a
   local JSON file only; sending those is not decided.
 - **Phase 4: attention tools.** An infinite-scroll speed bump and a usage counter.
 

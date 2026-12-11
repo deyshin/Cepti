@@ -1,3 +1,4 @@
+import type { BuilderChoice } from '@/help/form';
 import type { Severity } from '@/types';
 
 /**
@@ -54,9 +55,9 @@ export const STRINGS = {
   saidBannerDismissed: 'Warning closed. It is still in the list of findings.',
   bannerNote: (product: string) => `${product} checked the address on your device. Nothing was sent anywhere.`,
 
-  // Report this page.
-  reportOpen: 'Report this page',
-  reportTitle: 'Report this page',
+  // Save a report (of this page, on this device).
+  reportOpen: 'Save a report',
+  reportTitle: 'Save a report of this page',
   reportIntro: 'Describe what was wrong here. The report is saved on your device only. Nothing is sent anywhere.',
   reportReasonLegend: 'What was wrong?',
   reportReasons: {
@@ -105,10 +106,13 @@ export const STRINGS = {
   detectorsHeading: 'What to look for',
   onDevice: 'Everything runs on your device. Nothing is sent anywhere.',
   onDeviceHelp: 'Everything runs on your device. Nothing is sent unless you send a help request.',
-  popupHelp: 'Show us where it hurts',
+  popupHelp: 'Report issue',
   popupHelpHint: (practice: string) => `Ask ${practice} for help with a problem on this page.`,
+  popupHelpContinue: 'Continue your request',
+  popupHelpDraft: 'Your request is not sent yet.',
   popupRecording: 'This page is being recorded for your help request.',
   popupRecordingElsewhere: 'Another tab is being recorded for your help request.',
+  popupRecordingStoppedElsewhere: 'Recording stopped. Your help request is on the tab you recorded.',
   popupStopRecording: 'Stop recording',
 
   // Options page.
@@ -131,7 +135,7 @@ export const STRINGS = {
   optionsRemoved: (host: string) => `Removed ${host}.`,
   optionsSaved: 'Saved.',
   optionsPrivacyHeading: 'Privacy',
-  /** `practice` is null in builds without "Show us where it hurts". */
+  /** `practice` is null in builds without "Report issue". */
   optionsPrivacy: (product: string, practice: string | null) =>
     practice === null
       ? [
@@ -142,8 +146,8 @@ export const STRINGS = {
         ]
       : [
           `${product} checks pages fully on your device. It has no analytics, no telemetry and no account.`,
-          `It uses the network for one thing: a help request you send with “Show us where it hurts”. Then it sends ${practice} your answers on the help form, and the pictures or recording you chose to add, and nothing else.`,
-          'It can take a picture of a tab or record it only when you ask, and only after you pressed its toolbar button on that tab. While it does, text boxes on that page are blurred. A recording stays in memory until you send it or delete it.',
+          `It uses the network for one thing: a help request you send with “Report issue”. Then it sends ${practice} your answers on the help form, and the pictures or recording you chose to add, and nothing else.`,
+          'It can take a picture of a tab or record it only when you ask, and only after you pressed its toolbar button on that tab. While it does, text boxes on that page are blurred. A help request you have not sent, with its recording and pictures, stays in memory until you send it, delete it or close its tab.',
           'It never reads what you type into websites, and it never touches password fields.',
           'It stores these things, in this browser only: your settings; the sites you paused or asked not to be warned about; reports you chose to save; while a tab is recorded, which tab it is; and, for pages with sale timers, a short code that stands for the page and timer, the time shown, and when. That last one is how it spots timers that start over. It is forgotten after 24 hours.',
         ],
@@ -156,7 +160,7 @@ export const STRINGS = {
   optionsForgetTimers: 'Forget remembered timers',
   optionsForgot: (count: number) => (count === 1 ? 'Forgot 1 timer.' : `Forgot ${count} timers.`),
   optionsReportsHeading: 'Reports',
-  optionsReportsHelp: 'Reports you saved with “Report this page”. They stay in this browser until you delete them.',
+  optionsReportsHelp: 'Reports you saved with “Save a report”. They stay in this browser until you delete them.',
   optionsReportCount: (count: number) =>
     count === 0 ? 'No reports are saved.' : count === 1 ? '1 report is saved.' : `${count} reports are saved.`,
   optionsReportsDownload: 'Download all reports',
@@ -168,55 +172,40 @@ export const STRINGS = {
 } as const;
 
 /**
- * Text of "Show us where it hurts": the help page, the recording bar on the
- * page, and the popup. Requests go to an accessibility practice, so the words
- * follow its voice: requesters, never patients; tools and tasks, never a
- * diagnosis; no promise that "urgent" is faster.
+ * Text of "Report issue": the help form in the toolbar popup and the
+ * recording bar on the page. Requests go to an accessibility practice, so the
+ * words follow its voice: requesters, never patients; tools and tasks, never a
+ * diagnosis; no promise that "urgent" is faster; never "they" for one person.
+ * The answers the popup shares with the web form at a11ypract.org/request-help
+ * use the form's words.
  */
 export const HELP_STRINGS = {
-  documentTitle: (practice: string) => `Show us where it hurts: a help request to ${practice}`,
-  title: 'Show us where it hurts',
-  intro: (practice: string) =>
-    `Tell ${practice} what went wrong on a website. A real person reads every request and replies by email.`,
-  fromPage: 'You came from:',
-  noPage: 'No page is linked to this request. You can still tell us about it.',
-  requiredNote: 'Questions marked (required) need an answer. Everything else is optional.',
+  title: 'Report an issue',
+  backLabel: 'Back to the findings',
+  intro: (practice: string) => `Your request goes to ${practice}. A real person reads every one.`,
 
-  whatHeading: 'What happened',
-  storyLabel: 'Tell us what happened (required)',
-  storyHint: 'As much or as little as you like. Typing and dictation both work. More than one problem? Put them all here.',
-  whereLabel: 'Where it happened (optional)',
-  whereHint: 'The page you came from, without anything after a ? or #. Change it if the problem was somewhere else.',
-  symptomsLegend: 'Which of these sounds like it? (optional)',
-  symptomsHint: 'Pick any that fit, or none.',
-  setupLabel: 'Your device, browser and tools (optional)',
-  setupHint: 'Like a screen reader, zoom or voice control, and their settings. We filled in your browser; change anything.',
-  urgentLegend: 'Is it urgent?',
-  urgentHint: "Telling us helps us understand what's at stake.",
-  urgentLabel: 'It blocks health care, money, housing, benefits or safety',
-  urgentDanger: 'If you are in danger, call 911 or your local emergency number.',
+  storyLabel: 'What went wrong? (required)',
+  storyHint: 'In your own words. Typing and dictation both work.',
 
-  showHeading: 'Show us (optional)',
-  showIntro: 'A recording or a picture helps us see what you saw. Both stay on this computer until you press Send request.',
-  recordHeading: 'Record the page',
-  recordHint: (minutes: number) =>
-    `Records the page's tab only: what it shows, with no sound, for up to ${minutes} minutes. Text boxes on the page are blurred while it records, for you too.`,
-  recordSpeech: "Screen reader speech isn't recorded. If what it said matters, tell us above.",
-  recordStart: 'Start recording',
+  showLegend: 'Show us (optional)',
+  showHint: (minutes: number) =>
+    `Record this tab for up to ${minutes} minutes, or take a picture. Text boxes on the page are blurred. There's no sound, so screen reader speech isn't recorded.`,
+  recordStart: 'Record this tab',
   recordStop: 'Stop recording',
   recordStarting: 'Starting the recording…',
+  recordCollecting: 'Getting your recording…',
   recordGoing: (shortcut: string) =>
-    `Recording. The page is open in its tab: show us the problem there. When you're done, press Stop recording at the bottom of the page${shortcut ? `, or press ${shortcut}` : ''}.`,
+    `Recording this tab. Show us the problem on the page, then press Stop recording at the bottom of the page${shortcut ? ` or press ${shortcut}` : ''}.`,
+  recordElsewhere: 'Another tab is being recorded for a help request. Stop that recording first.',
   recordNoPermission: (product: string) =>
-    `To record, go to the page, press the ${product} button in your browser's toolbar, and choose Show us where it hurts. You'll come back here. Then press Start recording again.`,
+    `To record this page, close this, press the ${product} button in the toolbar again, and try once more.`,
   pictureNoPermission: (product: string) =>
-    `To take a picture, go to the page, press the ${product} button in your browser's toolbar, and choose Show us where it hurts. You'll come back here. Then press Take a picture of the page again.`,
+    `To take a picture of this page, close this, press the ${product} button in the toolbar again, and try once more.`,
   recordBusy: 'Another recording or picture is in progress. Finish it first.',
   recordUnsupported: "This browser can't record pages. You can take a picture instead.",
-  recordTabGone: (product: string) =>
-    `The page's tab is closed. Open the page again and press the ${product} button there, then choose Show us where it hurts.`,
+  recordTabGone: "This page's tab is closed. Open the page again and start there.",
   recordFailed: "The recording didn't start. Try again, or take a picture instead.",
-  recordLost: "The recording was lost before it reached this page. Please record it again.",
+  recordLost: 'The recording was lost. Please record it again.',
   recordStopped: {
     asked: 'Recording stopped.',
     time: (minutes: number) => `Recording stopped at the ${minutes}-minute limit.`,
@@ -225,29 +214,20 @@ export const HELP_STRINGS = {
     ended: 'Recording stopped: the page could no longer be recorded.',
     error: 'Recording stopped because of a problem. What was recorded so far is below.',
   },
-  recordReplaceNote: 'Starting a new recording deletes this one.',
-  previewHeading: 'Check your recording',
-  previewHint:
-    'Watch it before you send it. It shows everything on the page except text boxes, which are blurred. Trim it to the part that shows the problem.',
   previewLabel: 'Your recording',
+  previewHint: 'Watch it before you send it, and trim it to the part that shows the problem. Recording again replaces it.',
+  checkPersonal: 'Only text boxes are blurred. Look for anything personal, like your address, before you send.',
   trimLegend: 'Trim',
-  trimStart: 'Start at',
-  trimEnd: 'End at',
+  trimStart: 'Start',
+  trimEnd: 'End',
   trimSummary: (start: string, end: string, length: string) => `Sends ${length}: from ${start} to ${end}.`,
-  trimSnapNote: (asked: string, actual: string) => `Starts at ${actual}, the nearest point before ${asked} it can start from.`,
   recordingSize: (size: string) => `About ${size}.`,
   deleteRecording: 'Delete recording',
   saidRecordingDeleted: 'Recording deleted.',
   saidRecordingReady: 'Your recording is ready to check.',
 
-  picturesHeading: 'Pictures',
-  picturesHint: (max: number, size: string) =>
-    `Up to ${max} pictures, ${size} in all. A picture of the page shows it as it is now, with its text boxes blurred. Please keep passwords, account numbers and medical details out of pictures you add. We never publish your pictures or recordings.`,
-  preparingPictures: (count: number) => (count === 1 ? 'Getting 1 picture ready…' : `Getting ${count} pictures ready…`),
-  takePicture: 'Take a picture of the page',
+  takePicture: 'Take a picture',
   takingPicture: 'Taking a picture…',
-  addPictures: 'Add pictures from your computer',
-  pictureAlt: (n: number) => `Picture ${n}`,
   pictureOfPage: (n: number) => `Picture ${n}, of the page`,
   removePicture: (n: number) => `Remove picture ${n}`,
   saidPictureAdded: (n: number) => `Picture ${n} added.`,
@@ -255,31 +235,24 @@ export const HELP_STRINGS = {
     `Picture ${n} removed. ${left === 1 ? '1 picture' : `${left} pictures`} left.`,
   pictureFailed: "The picture couldn't be taken. Try again.",
   tooManyPictures: (max: number) => `Send up to ${max} pictures at a time. You can reply to your confirmation email with more.`,
+  picturesNotKept: "These pictures can't be kept while this is closed. Send your request before you click away.",
   picturesTooBig: (total: string, limit: string) =>
-    `Your pictures add up to ${total}, and the limit is ${limit}. Leave one out, and send it later by replying to your confirmation email.`,
-  notAPicture: (name: string) => `${name} isn't a picture. Add a JPEG, PNG, GIF, WebP or HEIC picture.`,
+    `Your pictures add up to ${total}, and the limit is ${limit}. Remove one, and send it later by replying to your confirmation email.`,
 
-  meetLegend: 'Would you like to meet?',
-  meetHint: 'Some problems are easier to show than to tell.',
-  meetNone: 'No need',
-  meetOfficeHours: 'At office hours',
-  meetCall: 'By video or phone call',
-  meetCallHint: "We'll set it up by email.",
-  callPlatformLabel: 'Which works best for you? (optional)',
-  callPlatformHint: 'Zoom, Google Meet, FaceTime, a phone call, or another one that works well with your tools.',
-  meetNeedsLabel: 'Anything that helps us meet with you? (optional)',
-  meetNeedsHint: 'Like captions, an interpreter, large print or extra time.',
+  emailLabel: 'Your email (optional)',
+  emailHint: 'For your case number and our reply.',
 
-  reachHeading: 'How we can reach you',
-  nameLabel: 'Your name (optional)',
+  moreSummary: 'More choices',
+  whereLabel: 'Page',
+  whereHint: 'Without anything after a ? or #. Change it if the problem was somewhere else.',
+  setupLabel: 'Your device, browser and tools',
+  setupHint: 'We filled in your browser. Add a screen reader, zoom or voice control if you use one.',
+  nameLabel: 'Your name',
   nameHint: "Or what you'd like us to call you.",
-  emailLabel: 'Email (optional)',
-  emailHint:
-    "We'll send your case number and our reply here. No email? That's fine. We can help you in person at office hours, and we won't send updates.",
+  urgentLabel: 'It blocks health care, money, housing, benefits or safety',
+  urgentDanger: 'If you are in danger, call 911 or your local emergency number.',
   followLabel: 'Email me updates about the conditions my report helps document',
   followHint: 'A condition is a pattern we see in many apps and sites. Unsubscribe anytime. Needs your email.',
-
-  afterHeading: 'After we look at it',
   builderLegend: 'Should we tell the team that makes this product?',
   builderHint:
     'With your OK, we send them a private note: the problem, why it happens and how to fix it. What they change is up to them.',
@@ -293,24 +266,31 @@ export const HELP_STRINGS = {
   creditLinkLabel: 'Link (optional)',
   creditLinkHint: 'Like your website or a profile page. It starts with https://',
 
-  sendHeading: 'Check and send',
-  sendList: (practice: string) => `When you press Send request, ${practice} gets:`,
-  sendItems: {
-    story: 'What you wrote',
-    where: (where: string) => `Where it happened: ${where}`,
-    symptoms: (count: number) => (count === 1 ? '1 symptom you picked' : `${count} symptoms you picked`),
-    setup: 'Your device, browser and tools',
-    recording: (length: string) => `Your recording (${length})`,
+  sendSummary: (parts: readonly string[]) => `We get ${joinWords(parts)}.`,
+  sendParts: {
+    story: 'your words',
+    where: 'the page address',
+    setup: 'your device and tools',
+    recording: (length: string) => `a ${length} recording`,
     pictures: (count: number) => (count === 1 ? '1 picture' : `${count} pictures`),
-    name: 'Your name',
-    email: 'Your email address',
-    choices: 'Your answers about meeting, telling the team and credit',
+    name: 'your name',
+    email: 'your email',
   },
-  privacyLead: 'Your privacy.',
+  sendBuilder: {
+    private: "We tell the product's team privately, without your name.",
+    contact: "We tell the product's team, and they can contact you.",
+    none: "We don't tell the product's team.",
+  } satisfies Record<BuilderChoice, string>,
   send: 'Send request',
   sending: 'Sending…',
+  keepOpen: "Keep this open until it's sent.",
   saidSending: 'Sending your request.',
   uploading: (percent: number) => `Sending the recording: ${percent}%`,
+  privacySummary: 'Your privacy',
+  discard: 'Delete this request',
+  discardQuestion: 'Delete what you wrote, the recording and the pictures?',
+  discardYes: 'Yes, delete',
+  discardNo: 'Keep it',
 
   errorSummaryOne: 'One answer needs a look',
   errorSummaryMany: (count: number) => `${count} answers need a look`,
@@ -319,12 +299,14 @@ export const HELP_STRINGS = {
   sentHeading: 'Thank you. We got your request.',
   sentCase: 'Your case number is',
   replySent: (email: string) =>
-    `We emailed your case number${email ? ` to ${email}` : ''}. Reply to that email anytime to add details or a picture. Not in your inbox? Check your spam folder. A real person reads every request and will reply by email.`,
-  replyFailed:
-    "We couldn't email you a confirmation this time, but your request reached us. Keep your case number. A real person reads every request and will reply by email.",
+    `We emailed it${email ? ` to ${email}` : ''}. Reply to that email anytime to add details or pictures. Not in your inbox? Check your spam folder.`,
+  replyFailed: "We couldn't email you a confirmation this time, but your request reached us. Keep your case number.",
   replyNone: (officeHours: string) =>
-    `Keep your case number: write it down or take a photo of this screen. A real person reads every request. Without an email, we'll help you in person at office hours: ${officeHours}`,
-  closeTab: 'You can close this tab.',
+    `Keep your case number: write it down or take a photo of it. Without an email, we can help you in person at office hours: ${officeHours}`,
+  sentPerson: 'A real person reads every request.',
+  done: 'Done',
+  interrupted:
+    'This closed while your request was sending, so it may have reached us. If you gave your email, check for our reply before you send it again.',
 
   failTooFastHeading: 'Please send that again',
   failTooFast: "That went through very quickly, so we check it's a person. Check your answers, then press Send request again.",
@@ -333,7 +315,7 @@ export const HELP_STRINGS = {
     `Several requests came from your connection in the last few minutes. Your answers are still here. Wait a few minutes and try again, or email ${email}.`,
   failTooLargeHeading: 'That request is too big to send',
   failTooLarge: (limit: string) =>
-    `Pictures can be up to ${limit} in all. Leave one out and try again. You can send it later by replying to your confirmation email.`,
+    `Pictures can be up to ${limit} in all. Remove one and try again. You can send it later by replying to your confirmation email.`,
   failHeading: "Your request didn't send",
   failNetwork: "We couldn't reach our website. Check your connection.",
   failOurSide: 'Something went wrong on our side.',
@@ -348,9 +330,7 @@ export const HELP_STRINGS = {
   retry: 'Try again',
   sendWithoutRecording: 'Send without the recording',
 
-  leaveWarning: 'Leave this page? Your help request has not been sent.',
-
-  // The bar on the page while it is recorded.
+  // The bar on the page while it is recorded, and after.
   barLabel: 'Recording for your help request',
   barText: 'Recording for your help request',
   barPaused: 'Paused while the page loads',
@@ -358,4 +338,14 @@ export const HELP_STRINGS = {
   saidBarStarted: (shortcut: string) =>
     `Recording this tab for your help request. Text boxes are blurred. To stop, use the Stop recording button at the end of the page${shortcut ? ` or press ${shortcut}` : ''}.`,
   saidTimeLeft: (seconds: number) => `${seconds} seconds of recording left.`,
+  barSaved: (product: string) =>
+    `Your recording is saved. To check it and send it, press the ${product} button in the toolbar.`,
+  barSavedLabel: 'Your help request',
+  barClose: 'Close',
 } as const;
+
+/** "a", "a and b", "a, b and c". */
+function joinWords(parts: readonly string[]): string {
+  if (parts.length <= 1) return parts[0] ?? '';
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}

@@ -10,6 +10,7 @@ import {
   type OffscreenRequest,
   type OffscreenStatus,
   type PictureResult,
+  type StopReason,
 } from '@/lib/messages';
 import { loadHelpRules, loadRecordingRules } from '@/rules/help';
 
@@ -18,9 +19,12 @@ import { loadHelpRules, loadRecordingRules } from '@/rules/help';
  *
  * The background worker opens it with a one-time stream id for the tab the
  * requester chose. It records the tab's picture into memory (see
- * `capture/encoder.ts`), or takes one picture, and hands the result to the
- * requester's help page. Nothing is written to disk and nothing is sent from
- * here: only the help page sends, and only when the requester says so.
+ * `capture/encoder.ts`), or takes one picture. A finished recording is held
+ * here, one per tab, while the requester checks it in the toolbar popup, which
+ * closes and opens again as the requester works: each time it opens, it gets a
+ * copy. The recording is let go when the request is sent or deleted, or its
+ * tab closes. Nothing is written to disk and nothing is sent from here: only
+ * the popup sends, and only when the requester says so.
  */
 
 const recordingRules = loadRecordingRules();
@@ -40,8 +44,14 @@ interface Session {
 }
 
 let session: Session | null = null;
-/** A finished recording, kept until its help page takes it. */
-let held: { owner: number; recording: Recording } | null = null;
+
+interface Held {
+  readonly recording: Recording;
+  /** Why it stopped, until the popup has been told once. */
+  stopped: StopReason | null;
+}
+/** Finished recordings, by the tab they were made of, until their request is sent or deleted. */
+const held = new Map<number, Held>();
 
 function tell(message: OffscreenEvent): void {
   browser.runtime.sendMessage(message).catch(() => undefined);
@@ -51,10 +61,10 @@ function status(ok = true, error?: string): OffscreenStatus {
   return {
     ok,
     recording: session !== null,
-    holding: held !== null,
-    elapsedMs: session?.recorder.elapsedMs ?? held?.recording.durationMs ?? 0,
+    holding: held.size > 0,
+    elapsedMs: session?.recorder.elapsedMs ?? 0,
     paused: session?.recorder.paused ?? false,
-    bytes: session?.recorder.bytes ?? held?.recording.bytes ?? 0,
+    bytes: session?.recorder.bytes ?? 0,
     ...(error ? { error } : {}),
   };
 }
@@ -65,8 +75,6 @@ function stopTracks(stream: MediaStream): void {
 
 async function record(streamId: string, owner: number): Promise<OffscreenStatus> {
   if (session) return status(false, 'busy');
-  // A newer recording replaces one that was never collected.
-  held = null;
   let stream: MediaStream;
   try {
     stream = await openTabStream(streamId, recordingRules);
@@ -94,6 +102,8 @@ async function record(streamId: string, owner: number): Promise<OffscreenStatus>
     return status(false, 'no encoder');
   }
   recorder.add(first);
+  // A new recording of the tab replaces the one its request held.
+  held.delete(owner);
   track.addEventListener('ended', () => {
     if (session?.recorder === recorder) tell({ type: 'offscreen-stopped', reason: 'ended' });
   });
@@ -117,7 +127,7 @@ async function pump(reader: ReadableStreamDefaultReader<VideoFrame>, recorder: F
   }
 }
 
-async function stop(): Promise<OffscreenStatus> {
+async function stop(reason: StopReason): Promise<OffscreenStatus> {
   const current = session;
   if (!current) return status();
   session = null;
@@ -125,7 +135,7 @@ async function stop(): Promise<OffscreenStatus> {
   await current.reader.cancel().catch(() => undefined);
   stopTracks(current.stream);
   const recording = await current.recorder.finish();
-  held = recording.frames.length > 0 ? { owner: current.owner, recording } : null;
+  if (recording.frames.length > 0) held.set(current.owner, { recording, stopped: reason });
   return { ...status(), elapsedMs: recording.durationMs, bytes: recording.bytes };
 }
 
@@ -138,7 +148,7 @@ function discard(owner: number): OffscreenStatus {
     stopTracks(current.stream);
     current.recorder.abort();
   }
-  if (held?.owner === owner) held = null;
+  held.delete(owner);
   return status();
 }
 
@@ -188,7 +198,7 @@ async function handle(message: OffscreenRequest): Promise<unknown> {
       session?.recorder.resume();
       return status();
     case 'offscreen-stop':
-      return stop();
+      return stop(message.reason);
     case 'offscreen-discard':
       return discard(message.owner);
     case 'offscreen-status':
@@ -204,27 +214,30 @@ browser.runtime.onMessage.addListener((message, _sender, sendResponse): true | u
   return true;
 });
 
-// The help page collects the recording here. Runtime messages carry only JSON;
-// this channel carries the frames as they are, between the extension's own pages.
+// The popup collects a recording here, each time it opens. Runtime messages carry
+// only JSON; this channel carries the frames as they are, between the extension's
+// own pages.
 const channel = new BroadcastChannel(`${NS}-${MEDIA_CHANNEL}`);
 channel.addEventListener('message', (event: MessageEvent<MediaMessage>) => {
   const message = event.data;
   if (message?.type !== 'want-recording') return;
-  if (!held || held.owner !== message.owner) {
+  const entry = held.get(message.owner);
+  if (!entry) {
     channel.postMessage({ type: 'no-recording', owner: message.owner } satisfies MediaMessage);
     return;
   }
-  const { recording, owner } = held;
+  const { recording } = entry;
   const reply: MediaMessage = {
     type: 'recording',
-    owner,
+    owner: message.owner,
     frames: recording.frames,
     codecId: recording.track.codecId,
     width: recording.track.width,
     height: recording.track.height,
     durationMs: recording.durationMs,
+    stopped: entry.stopped,
   };
-  // The message is copied as it is posted, so the help page has its own copy now.
+  // The message is copied as it is posted: the popup gets its own copy, and this one stays.
   channel.postMessage(reply);
-  held = null;
+  entry.stopped = null;
 });
