@@ -14,8 +14,10 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
    use the neutral namespace in `src/lib/ns.ts`, so a rename never touches stored data.
 2. **Privacy.**
    - All detection on-device. No analytics, no telemetry.
-   - **One way out to the network:** `src/help/client.ts`, called by the help page
-     ("Show us where it hurts") only after the requester presses Send request. It talks to the
+   - **One way out to the network:** `src/help/client.ts`, called by the help form in the
+     toolbar popup ("Show us where it hurts") only after the requester presses Send request.
+     The popup loads that code only when the form opens (`src/entrypoints/popup/help-form.ts`).
+     It talks to the
      practice's intake API in `src/rules/help.json`, and sends a recording to the one-time
      upload address that API returns, which must be on a host listed there. No cookies, no
      referrer. Nothing else may use the network: the linter and the end-to-end privacy tests
@@ -24,11 +26,14 @@ Built by a11ypract.org, an accessibility practice. **The product itself must pas
      builds (record or picture the tab the requester pressed the toolbar button on). Recording
      for reports is off by default. Recording for a help request runs only when asked, blurs the
      page's text fields before the first frame, records no sound, and keeps the recording in
-     memory until it is sent or deleted.
+     memory until it is sent or deleted, or its tab closes.
    - Never read or store typed input values. Never touch password fields.
      Button captions go through `buttonLabel()` in `src/lib/dom.ts`; nothing else reads `.value`,
-     except the add-on's own forms: the report form's note and the help page (the user's own words).
-   - Storage is `chrome.storage.local` only.
+     except the add-on's own forms: the report form's note and the help form (the user's own words).
+   - Storage is `chrome.storage.local` only, with one exception: an unsent help request waits in
+     `chrome.storage.session` (memory only, gone when the browser closes) while the popup is
+     closed, per tab, and goes when it is sent or deleted or its tab closes. Only
+     `src/help/session-drafts.ts` touches it.
    - The help feature is Chromium only. Its code must stay out of the Firefox and Safari builds:
      test `import.meta.env.HELP` right where it is needed (see `src/help/env.d.ts`).
 3. **No remote code** (MV3). Detector rules ship as local JSON in `src/rules/`; code reads JSON.
@@ -66,17 +71,18 @@ src/
   content/controller.ts    runs detectors, re-runs on MutationObserver (debounced), drives the overlay
   report/                  "Report this page": redaction, page snapshot, report builder, download
   capture/                 recording: field blur, tab stream, VP8 encoder, WebM writer, trim
-  help/                    "Show us where it hurts": help page, answers, form data, network
-                           client, and the background worker's part (control.ts)
+  help/                    "Show us where it hurts": the help form (panel.ts), its kept draft,
+                           answers, form data, network client, and the background worker's
+                           part (control.ts)
   lib/                     shared helpers (dom, color, selector, text, hostname, settings, messages)
-  ui/                      shared pieces of the popup, options and help pages
+  ui/                      shared pieces of the popup and options pages
   entrypoints/
     content/               content script: glue between the controller and extension APIs
     fields.content.ts      blurs text fields in every frame while a tab is recorded
     background/            service worker: badge count per tab, messaging, recording control
-    popup/                 findings for the current tab, toggle per detector, "Fix all"
-    options/               settings page
-    help/                  the help request page
+    popup/                 findings for the current tab, "Fix all", and the help form
+                           (help-form.ts, loaded when the form opens)
+    options/               settings page, with a switch per detector
     offscreen/             the recorder (reads the tab's frames, encodes them)
 fixtures/*.html            one realistic specimen per detector + clean.html (zero findings),
                            and fields.html, the checkout page the help tests record
@@ -128,7 +134,8 @@ Phase 1 detectors: `prechecked`, `confirmshaming`, `countdown`, `scarcity`,
 - End-to-end help tests use `test.use({ allowCapture: true })`: Playwright cannot press the
   toolbar button, so the harness starts the browser with `--allowlisted-extension-id`, which
   lets this extension capture any tab. Leave it off everywhere else. The practice's website
-  is played by Playwright routes (`standIn` in `tests/e2e/help.spec.ts`).
+  is played by Playwright routes (`standIn` in `tests/e2e/help.spec.ts`). Tests open the popup
+  in a tab of its own (`popup.html?tabId=…`), where it never closes itself.
 
 - `fixtures/<detector>.html`: one realistic specimen per detector, flashy like real offenders.
 - `fixtures/clean.html`: honest look-alikes. Every detector must return zero findings on it.
@@ -172,7 +179,7 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
 - **An entry animation makes text invisible to `textContrast` for a moment** (opacity 0 is
   counted). Wait for the animation in tests.
 - **Vite adds a module-preload polyfill that calls `fetch()`.** It is switched off in
-  `wxt.config.ts`; an end-to-end test checks that only the help page's own script has a
+  `wxt.config.ts`; an end-to-end test checks that only the help form's own script has a
   network API.
 - **A raw U+FFFE in a content script stops the whole extension loading.** Chrome says the
   file "isn't UTF-8 encoded". rrweb's bundled code has one; `wxt.config.ts` writes such
@@ -199,6 +206,14 @@ about the test: fix the rule (in `src/rules/*.json` where possible), do not spec
   (video color range): compare against the nearest of the colors used, not exact values.
 - **Playwright answers CORS preflights itself when a route is set.** The end-to-end tests
   cannot prove the real servers' CORS headers; check those against the live site.
+- **A popup closes as soon as it loses focus,** and with it any request it started. Choosing a
+  file closes it too, so the help form has no file picker. While the requester records, the
+  popup is closed: the request waits in `storage.session`, the recording in the offscreen
+  document, and the background opens the popup again when the recording stops
+  (`action.openPopup`, Chrome 127+), or the page says where it is.
+- **Sizing one tab in Playwright sizes its whole window.** `openPopup` makes its tab 400 px
+  wide, and a tab behind it is then captured 400 px wide too: the help tests give the window
+  back to the page (`openHelp`). And a click in a tab brings that tab to the front.
 
 ## Working agreements
 

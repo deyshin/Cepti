@@ -1,14 +1,15 @@
 /**
  * The only code in the add-on that uses the network.
  *
- * It runs on the help page only, and only after the requester presses Send
- * request. It talks to two places: the practice's intake API (the address in
- * `rules/help.json`), and, for a recording, the one-time upload address that
- * API hands out, which must be on a host listed in the same file.
+ * It runs in the help form in the toolbar popup only, and only after the
+ * requester presses Send request. It talks to two places: the practice's
+ * intake API (the address in `rules/help.json`), and, for a recording, the
+ * one-time upload address that API hands out, which must be on a host listed
+ * in the same file.
  *
- * No cookies and no referrer: each request carries exactly what the requester
- * saw on the "Check and send" list, and nothing that identifies the browser
- * beyond what every request does. Requests to the API refuse redirects. The
+ * No cookies and no referrer: each request carries what the form says it
+ * sends, right above Send, and nothing that identifies the browser beyond
+ * what every request does. Requests to the API refuse redirects. The
  * upload uses XMLHttpRequest for its progress events, which follows a redirect
  * on its own; its address comes from the API and must be on a listed host.
  */

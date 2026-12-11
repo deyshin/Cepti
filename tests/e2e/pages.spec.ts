@@ -28,13 +28,16 @@ test.describe('toolbar popup', () => {
     await expect.poll(() => toolbarBadge(background, tabId)).toBe('1');
   });
 
-  test('switches a detector off and on for every page', async ({ page, server, context, extensionId, background }) => {
+  test('switches a detector off and on for every page, from the settings', async ({ page, server, context, extensionId, background }) => {
     await page.goto(server.url('confirmshaming.html'));
     await expect(launcher(page)).toHaveText('3 findings');
     const popup = await openPopup(context, extensionId, await activeTabId(background));
+    await expect(popup.getByRole('status')).toHaveText('3 findings on this page.');
+    // The popup keeps to the page in front; what to look for is chosen in the settings.
+    await expect(popup.getByRole('checkbox', { name: /^Guilt-trip button/ })).toHaveCount(0);
 
-    await popup.getByText('What to look for').click();
-    const toggle = popup.getByRole('checkbox', { name: /^Guilt-trip button/ });
+    const options = await openOptions(context, extensionId);
+    const toggle = options.getByRole('checkbox', { name: /^Guilt-trip button/ });
     await expect(toggle).toBeChecked();
     await toggle.uncheck();
 
@@ -44,6 +47,47 @@ test.describe('toolbar popup', () => {
     await toggle.check();
     await expect(launcher(page)).toHaveText('3 findings');
     await expect(popup.getByRole('status')).toHaveText('3 findings on this page.');
+  });
+
+  test('keeps "Show us where it hurts" in reach below a long list, and never over what has focus', async ({
+    page,
+    server,
+    context,
+    extensionId,
+    background,
+  }) => {
+    await page.goto(server.url('prechecked.html'));
+    await expect(launcher(page)).toHaveText('5 findings');
+    const popup = await openPopup(context, extensionId, await activeTabId(background));
+    // As tall as a popup gets: the list is longer than that.
+    await popup.setViewportSize({ width: 400, height: 600 });
+    await expect(popup.getByRole('status')).toHaveText('5 findings on this page.');
+    await expect(popup.getByRole('button', { name: 'Show us where it hurts' })).toBeInViewport();
+    expect(await popup.evaluate(() => document.documentElement.scrollHeight > innerHeight)).toBe(true);
+
+    // Through the list by keyboard (WCAG 2.4.11): every control shows whole, above the entry.
+    let checked = 0;
+    for (let i = 0; i < 40; i += 1) {
+      await popup.keyboard.press('Tab');
+      const focus = await popup.evaluate(() => {
+        const el = document.activeElement!;
+        const box = el.getBoundingClientRect();
+        return {
+          key: el.getAttribute('data-key') ?? el.id,
+          inEntry: el.closest('#help-entry') !== null,
+          inList: el.closest('#list') !== null,
+          top: box.top,
+          bottom: box.bottom,
+          entryTop: document.getElementById('help-entry')!.getBoundingClientRect().top,
+        };
+      });
+      if (focus.inEntry) break;
+      if (!focus.inList) continue;
+      expect(focus.top, focus.key).toBeGreaterThanOrEqual(0);
+      expect(focus.bottom, focus.key).toBeLessThanOrEqual(focus.entryTop);
+      checked += 1;
+    }
+    expect(checked).toBeGreaterThanOrEqual(10);
   });
 
   test('pauses a site: nothing is checked, and fixes are taken back', async ({ page, server, context, extensionId, background }) => {
@@ -95,7 +139,9 @@ test.describe('toolbar popup', () => {
     await expect(popup).toHaveTitle(/findings on this page$/);
     await expect(popup.locator('html')).toHaveAttribute('lang', 'en');
     await expect(popup.getByRole('heading', { level: 1 })).toHaveCount(1);
-    await expect(popup.getByRole('heading', { level: 2, name: 'This page' })).toBeVisible();
+    // Named for screen readers; the status under it says the same to the eye.
+    await expect(popup.getByRole('heading', { level: 2, name: 'This page' })).toHaveCount(1);
+    await expect(popup.getByRole('main')).toHaveCount(1);
     await expect(popup.getByRole('main')).toBeVisible();
 
     for (const button of await popup.getByRole('button').all()) {

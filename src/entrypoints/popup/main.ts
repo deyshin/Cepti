@@ -1,24 +1,31 @@
 import { browser } from 'wxt/browser';
 import { PRODUCT_NAME } from '@/brand';
-import { loadSettings, onSettingsChanged, updateSettings } from '@/lib/ext-storage';
-import { isPageState, isRecordStatus, type ContentRequest, type HelpRequest, type PageState } from '@/lib/messages';
-import { withHost, type Settings } from '@/lib/settings';
+import type { HelpDraft } from '@/help/draft';
+import type { HelpPanel } from '@/help/panel';
+import { sessionDrafts } from '@/help/session-drafts';
+import { onSettingsChanged, updateSettings } from '@/lib/ext-storage';
+import { isPageState, isRecordStatus, type ContentRequest, type HelpRequest, type PageState, type RecordStatus } from '@/lib/messages';
+import { withHost } from '@/lib/settings';
 import { STRINGS as S } from '@/lib/strings';
 import { createFindingItem, findingsSignature } from '@/overlay/finding-item';
-import { detectorMetas, loadRules } from '@/rules';
 import { loadHelpRules } from '@/rules/help';
-import { renderDetectorToggles, syncDetectorToggles } from '@/ui/detector-toggles';
 import { adoptPageStyles } from '@/ui/page-styles';
 
 /**
- * Toolbar popup: the findings for the current tab, "Fix all", a switch per
- * detector, and "Pause on this site".
+ * Toolbar popup: the findings for the current tab, "Fix all", "Pause on this
+ * site", and, in Chromium builds, "Show us where it hurts", whose form opens
+ * in the popup itself (`help-form.ts`).
  *
- * It holds no state of its own. Everything shown comes from the tab's content
- * script, and every action is a message to it. Nothing leaves the browser.
+ * The findings come from the tab's content script, and every action on them
+ * is a message to it. Nothing leaves the browser, except a help request when
+ * the requester presses Send request on its form.
  */
 
 const REFRESH_MS = 1500;
+
+/** Tests open the popup in a tab of its own and say which tab to show. It then never closes itself. */
+const forcedTab = new URLSearchParams(location.search).get('tabId');
+const inTab = forcedTab !== null;
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -28,36 +35,35 @@ function byId<T extends HTMLElement>(id: string): T {
 
 const ui = {
   title: byId('title'),
+  openSettings: byId<HTMLButtonElement>('open-settings'),
+  findingsView: byId('findings-view'),
   pageHeading: byId('page-heading'),
   status: byId('status'),
   hint: byId('hint'),
   list: byId('list'),
   fixAll: byId<HTMLButtonElement>('fix-all'),
   showHidden: byId<HTMLButtonElement>('show-hidden'),
+  helpEntry: byId('help-entry'),
+  helpOpen: byId<HTMLButtonElement>('help-open'),
+  helpHint: byId('help-hint'),
+  recordingRow: byId('recording-row'),
+  recordingStatus: byId('recording-status'),
+  recordStop: byId<HTMLButtonElement>('record-stop'),
+  helpView: byId('help-view'),
+  foot: byId('foot'),
   pauseRow: byId('pause-row'),
   pause: byId<HTMLInputElement>('pause'),
   pauseLabel: byId('pause-label'),
-  detectorsSummary: byId('detectors-summary'),
-  detectors: byId('detectors'),
-  onDevice: byId('on-device'),
-  helpSection: byId('help-section'),
-  helpHeading: byId('help-heading'),
-  helpHint: byId('help-hint'),
-  helpOpen: byId<HTMLButtonElement>('help-open'),
-  recordingStatus: byId('recording-status'),
-  recordStop: byId<HTMLButtonElement>('record-stop'),
   report: byId<HTMLButtonElement>('report'),
-  openSettings: byId<HTMLButtonElement>('open-settings'),
 };
 
 let tabId: number | null = null;
 let state: PageState | null = null;
 let listSignature = '';
+let view: 'findings' | 'help' | null = null;
 
 async function findTab(): Promise<number | null> {
-  // Tests open the popup in a tab of its own and say which tab to show.
-  const forced = new URLSearchParams(location.search).get('tabId');
-  if (forced !== null && /^\d+$/.test(forced)) return Number(forced);
+  if (forcedTab !== null && /^\d+$/.test(forcedTab)) return Number(forcedTab);
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   return tab?.id ?? null;
 }
@@ -134,11 +140,15 @@ function restoreFocus(previousKey: string): void {
       return;
     }
   }
+  focusStatus();
+}
+
+function focusStatus(): void {
   ui.status.setAttribute('tabindex', '-1');
   ui.status.focus();
 }
 
-function wire(settings: Settings): void {
+function wire(): void {
   ui.list.addEventListener('click', (event) => {
     const button = (event.target as Element | null)?.closest('[data-action]');
     if (!button) return;
@@ -150,10 +160,7 @@ function wire(settings: Settings): void {
   });
   ui.fixAll.addEventListener('click', () => {
     void act({ type: 'fix-all' }).then(() => {
-      if (ui.fixAll.hidden) {
-        ui.status.setAttribute('tabindex', '-1');
-        ui.status.focus();
-      }
+      if (ui.fixAll.hidden) focusStatus();
     });
   });
   ui.showHidden.addEventListener('click', () => void act({ type: 'restore-dismissed' }));
@@ -169,50 +176,131 @@ function wire(settings: Settings): void {
   ui.report.addEventListener('click', () => {
     if (tabId === null) return;
     void act({ type: 'start-report' }).then(() => {
-      if (!new URLSearchParams(location.search).has('tabId')) window.close();
+      if (!inTab) window.close();
     });
   });
 
-  renderDetectorToggles(ui.detectors, detectorMetas(loadRules()), settings, refreshSoon);
-  onSettingsChanged((next) => {
-    syncDetectorToggles(ui.detectors, next);
-    refreshSoon();
-  });
+  onSettingsChanged(refreshSoon);
 }
 
-// --- Show us where it hurts ---------------------------------------------------
+function showView(next: 'findings' | 'help'): void {
+  view = next;
+  ui.findingsView.hidden = next !== 'findings';
+  ui.foot.hidden = next !== 'findings';
+  ui.helpView.hidden = next !== 'help';
+}
+
+// --- Show us where it hurts (Chromium builds) --------------------------------
+
+/** Unsent help requests, kept while the popup is closed. */
+const drafts = import.meta.env.HELP ? sessionDrafts() : null;
+let helpPanel: HelpPanel | null = null;
+let helpOpening: Promise<HelpPanel> | null = null;
+/** A request was kept for this tab when the popup opened. */
+let draftKept = false;
 
 function tellBackground(message: HelpRequest): Promise<unknown> {
   return browser.runtime.sendMessage(message).catch(() => null);
 }
 
-/** Shows whether a tab is being recorded for a help request, with a way to stop. */
-async function refreshRecording(): Promise<void> {
+async function recordStatus(): Promise<RecordStatus | null> {
   const status = await tellBackground({ type: 'help-record-status' });
-  const recording = isRecordStatus(status) && status.recording;
-  const text = !recording ? '' : status.tabId === tabId ? S.popupRecording : S.popupRecordingElsewhere;
-  if (ui.recordingStatus.textContent !== text) ui.recordingStatus.textContent = text;
-  ui.recordingStatus.hidden = !recording;
-  ui.recordStop.hidden = !recording;
+  return isRecordStatus(status) ? status : null;
 }
 
-function wireHelp(): void {
-  if (!import.meta.env.HELP) return;
-  ui.helpSection.hidden = false;
-  ui.helpHeading.textContent = S.popupHelp;
-  ui.helpOpen.textContent = S.popupHelp;
-  ui.helpHint.textContent = S.popupHelpHint(loadHelpRules().practice);
-  ui.recordStop.textContent = S.popupStopRecording;
-  ui.helpOpen.addEventListener('click', () => {
-    if (tabId === null) return;
-    // Pressing the toolbar button also lets the help page record this tab (activeTab).
-    void tellBackground({ type: 'help-open', tabId }).then(() => {
-      if (!new URLSearchParams(location.search).has('tabId')) window.close();
+/** "Show us where it hurts", or "Continue your help request" when one is under way. */
+function refreshHelpEntry(): void {
+  const started = helpPanel ? helpPanel.started : draftKept;
+  ui.helpOpen.textContent = started ? S.popupHelpContinue : S.popupHelp;
+  ui.helpHint.textContent = started ? S.popupHelpDraft : S.popupHelpHint(loadHelpRules().practice);
+}
+
+/** The requester stopped, from here, the recording of another tab. */
+let stoppedElsewhere = false;
+
+/** Says whether a tab is being recorded for a help request, with a way to stop. */
+async function refreshRecording(): Promise<void> {
+  const status = await recordStatus();
+  const recording = status?.recording === true;
+  const here = recording && status?.tabId === tabId;
+  if (recording) stoppedElsewhere = false;
+  const text = recording ? (here ? S.popupRecording : S.popupRecordingElsewhere) : stoppedElsewhere ? S.popupRecordingStoppedElsewhere : '';
+  if (ui.recordingStatus.textContent !== text) ui.recordingStatus.textContent = text;
+  ui.recordingRow.hidden = text === '';
+  ui.recordStop.hidden = !recording;
+  helpPanel?.otherTabRecording(recording && !here);
+}
+
+/** Stops the recording. One of this tab shows in its form; one of another tab waits there. */
+async function stopFromHere(): Promise<void> {
+  const status = await recordStatus();
+  const here = status?.recording === true && status.tabId === tabId;
+  await tellBackground({ type: 'help-record-stop' });
+  stoppedElsewhere = !here;
+  await refreshRecording();
+  if (here) {
+    await openHelp(true);
+  } else {
+    ui.recordingStatus.setAttribute('tabindex', '-1');
+    ui.recordingStatus.focus();
+  }
+}
+
+/** Shows the help form, made the first time from the kept draft (or `stored`, when already read). */
+async function openHelp(focus: boolean, stored?: HelpDraft | null): Promise<void> {
+  if (!import.meta.env.HELP || !drafts) return;
+  let made = false;
+  if (!helpPanel || helpPanel.finished) {
+    made = helpOpening === null;
+    helpOpening ??= (async () => {
+      const draft = stored !== undefined ? stored : tabId === null ? null : await drafts.load(tabId);
+      // The form, and the only network code, load only now.
+      const { createHelpView } = await import('./help-form');
+      return createHelpView({
+        root: ui.helpView,
+        tabId,
+        address: state?.address ?? '',
+        draft,
+        drafts,
+        back: showFindings,
+        canClose: !inTab,
+      });
+    })().finally(() => {
+      helpOpening = null;
     });
-  });
-  ui.recordStop.addEventListener('click', () => {
-    void tellBackground({ type: 'help-record-stop' }).then(() => refreshRecording());
-  });
+    helpPanel = await helpOpening;
+  }
+  showView('help');
+  helpPanel.shown();
+  if (focus) helpPanel.focus();
+  // Then what the draft held, on screen: a recording to check (it takes the focus), or the case number.
+  if (made) void helpPanel.start();
+}
+
+function showFindings(): void {
+  showView('findings');
+  refreshHelpEntry();
+  ui.helpOpen.focus();
+}
+
+async function startHelp(): Promise<void> {
+  if (!import.meta.env.HELP || !drafts) return;
+  ui.helpEntry.hidden = false;
+  // The entry stays at the bottom while the findings scroll: what the keyboard
+  // reaches is scrolled into view above it, never under it.
+  new ResizeObserver(() => {
+    document.documentElement.style.scrollPaddingBottom = `${ui.helpEntry.offsetHeight + 8}px`;
+  }).observe(ui.helpEntry);
+  ui.recordStop.textContent = S.popupStopRecording;
+  ui.helpOpen.addEventListener('click', () => void openHelp(true));
+  ui.recordStop.addEventListener('click', () => void stopFromHere());
+  const [draft, status] = await Promise.all([tabId === null ? null : drafts.load(tabId), recordStatus()]);
+  draftKept = draft !== null;
+  refreshHelpEntry();
+  void refreshRecording();
+  // Back where the requester left off: the form (and a recording to check), or the case number.
+  const recordingHere = status?.recording === true && status.tabId === tabId;
+  if (draft?.open || draft?.sent || (recordingHere && !draft)) await openHelp(true, draft);
 }
 
 /** The content script reacts to a settings change a moment later. Ask it again then. */
@@ -230,16 +318,18 @@ async function main(): Promise<void> {
   ui.title.textContent = PRODUCT_NAME;
   ui.pageHeading.textContent = S.popupPageHeading;
   ui.status.textContent = S.popupChecking;
-  ui.detectorsSummary.textContent = S.detectorsHeading;
-  ui.onDevice.textContent = import.meta.env.HELP ? S.onDeviceHelp : S.onDevice;
   ui.openSettings.textContent = S.settings;
   ui.report.textContent = S.reportOpen;
 
-  const [settings, id] = await Promise.all([loadSettings(), findTab()]);
-  tabId = id;
-  wire(settings);
-  wireHelp();
-  await Promise.all([refresh(), import.meta.env.HELP ? refreshRecording() : undefined]);
+  tabId = await findTab();
+  wire();
+  try {
+    // The page's address comes with its findings; the help form starts with it.
+    await refresh();
+    if (import.meta.env.HELP) await startHelp();
+  } finally {
+    if (view === null) showView('findings');
+  }
   // Pages change (timers tick, pop-ups appear). Keep the list current while the popup is open.
   setInterval(() => {
     void refresh();

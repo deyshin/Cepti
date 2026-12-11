@@ -6,9 +6,9 @@ import { STORAGE_KEYS } from './ns';
 import { normalizeSettings, type Settings } from './settings';
 
 /**
- * The only module that talks to extension storage.
- * Storage is `chrome.storage.local` only: it stays on this device and is
- * never synced.
+ * The module that talks to extension storage, `chrome.storage.local` only: it
+ * stays on this device and is never synced. (The one exception is an unsent
+ * help request, kept in memory only: `src/help/session-drafts.ts`.)
  */
 
 export async function loadSettings(): Promise<Settings> {
@@ -136,14 +136,12 @@ export async function clearReports(): Promise<number> {
 //
 // While a tab is recorded for a help request, this says so. The small script
 // that blurs text fields reads it on every new page, so it can blur at once,
-// before the page shows anything. It holds tab numbers and a time, nothing
+// before the page shows anything. It holds a tab number and a time, nothing
 // about the page. It is removed when the recording stops.
 
 export interface RecordingFlag {
   /** The tab being recorded. */
   tabId: number;
-  /** The help page's tab, which gets the recording. */
-  helpTabId: number;
   /** `Date.now()` when the recording started. */
   startedAt: number;
 }
@@ -151,7 +149,7 @@ export interface RecordingFlag {
 function isRecordingFlag(value: unknown): value is RecordingFlag {
   if (typeof value !== 'object' || value === null) return false;
   const flag = value as Record<string, unknown>;
-  return typeof flag.tabId === 'number' && typeof flag.helpTabId === 'number' && typeof flag.startedAt === 'number';
+  return typeof flag.tabId === 'number' && typeof flag.startedAt === 'number';
 }
 
 export async function loadRecordingFlag(): Promise<RecordingFlag | null> {

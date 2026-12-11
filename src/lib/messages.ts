@@ -37,12 +37,12 @@ export type BackgroundRequest =
 
 // --- "Show us where it hurts" ----------------------------------------------
 //
-// The help page (an extension page in its own tab) asks the background worker
-// to record or picture the page the requester came from. The worker gets the
-// browser's permission, blurs the page's text fields, and has the offscreen
-// document capture the tab. Recordings stay in memory until the requester
-// sends or deletes them; the only thing that goes over the network is what
-// the help page sends when the requester presses Send.
+// The help form in the toolbar popup asks the background worker to record or
+// picture the tab the popup is for. The worker gets the browser's permission,
+// blurs the page's text fields, and has the offscreen document capture the
+// tab. A recording stays in the offscreen document's memory until the
+// requester sends or deletes it, or closes its tab; the only thing that goes
+// over the network is what the popup sends when the requester presses Send.
 
 /** The keyboard command that stops a recording. wxt.config.ts declares it under the same name. */
 export const STOP_RECORDING_COMMAND = 'stop-recording';
@@ -53,21 +53,19 @@ export type StopReason = 'asked' | 'time' | 'size' | 'tab-closed' | 'ended' | 'e
 /** Why recording or taking a picture could not start. */
 export type HelpFailure = 'no-permission' | 'busy' | 'unsupported' | 'tab-gone' | 'failed';
 
-/** Sent to the background worker by the help page, the popup, the page's recording bar and the field blur script. */
+/** Sent to the background worker by the popup, the page's recording bar and the field blur script. */
 export type HelpRequest =
-  /** Popup: open a help page for this tab. */
-  | { type: 'help-open'; tabId: number }
-  /** Help page: start recording this tab. Answered with a `HelpResult`. */
+  /** Popup: start recording this tab. Answered with a `HelpResult`. */
   | { type: 'help-record-start'; tabId: number }
   /** Anyone: stop the recording. */
   | { type: 'help-record-stop' }
   /** Anyone: answered with a `RecordStatus`. */
   | { type: 'help-record-status' }
-  /** Help page: it has the recording; the offscreen document can go. */
-  | { type: 'help-recording-taken' }
-  /** Help page: the requester deleted the recording, or the page is closing. */
-  | { type: 'help-recording-drop' }
-  /** Help page: a picture of this tab. Answered with a `PictureResult`. */
+  /** Popup: the requester sent or deleted the request, so the recording of this tab can go. */
+  | { type: 'help-recording-drop'; tabId: number }
+  /** Popup: it shows the recording of this tab, so the page's note that it is saved can go. */
+  | { type: 'help-recording-seen'; tabId: number }
+  /** Popup: a picture of this tab. Answered with a `PictureResult`. */
   | { type: 'help-picture'; tabId: number }
   /** Field blur script: should this frame blur its fields? Answered with `{ blur: boolean }`. */
   | { type: 'fields-state' }
@@ -101,24 +99,26 @@ export interface RecordStatus {
   shortcut: string;
 }
 
-/** Sent by the background worker to the help pages. */
-export type HelpEvent =
-  | { type: 'help-recording-stopped'; tabId: number; reason: StopReason; durationMs: number }
-  | { type: 'help-recording-lost' };
+/** Sent by the background worker to the popup, if it is open. */
+export type HelpEvent = { type: 'help-recording-stopped'; tabId: number; reason: StopReason; durationMs: number };
 
 /** Sent by the background worker to every frame of a tab. Answered with `true`. */
 export type FieldsRequest = { type: 'fields-blur'; on: boolean };
 
-/** Sent by the background worker to the top frame of the recorded tab. */
-export type BarRequest = { type: 'recording-bar'; status: RecordStatus | null };
+/**
+ * Sent by the background worker to the top frame of the recorded tab: the bar
+ * while it records, then nothing, or a note that the recording is saved when
+ * the popup could not open by itself to show it.
+ */
+export type BarRequest = { type: 'recording-bar'; status: RecordStatus | null; saved?: boolean };
 
 /** Sent by the background worker to the offscreen document. */
 export type OffscreenRequest =
-  /** `owner` is the help page's tab: only it gets the recording. */
+  /** `owner` is the recorded tab: only the popup for that tab gets the recording. */
   | { target: 'offscreen'; type: 'offscreen-record'; streamId: string; owner: number }
   | { target: 'offscreen'; type: 'offscreen-pause' }
   | { target: 'offscreen'; type: 'offscreen-resume' }
-  | { target: 'offscreen'; type: 'offscreen-stop' }
+  | { target: 'offscreen'; type: 'offscreen-stop'; reason: StopReason }
   | { target: 'offscreen'; type: 'offscreen-discard'; owner: number }
   | { target: 'offscreen'; type: 'offscreen-status' }
   | { target: 'offscreen'; type: 'offscreen-still'; streamId: string };
@@ -127,7 +127,7 @@ export type OffscreenRequest =
 export interface OffscreenStatus {
   ok: boolean;
   recording: boolean;
-  /** A finished recording is waiting for the help page. */
+  /** Finished recordings are held for their requests. */
   holding: boolean;
   elapsedMs: number;
   paused: boolean;
@@ -137,8 +137,8 @@ export interface OffscreenStatus {
 }
 
 /**
- * Messages on the BroadcastChannel between the offscreen document and the help
- * page. A recording is too big for runtime messages (they are JSON); the
+ * Messages on the BroadcastChannel between the offscreen document and the
+ * popup. A recording is too big for runtime messages (they are JSON); the
  * channel carries it as structured data, between the extension's own pages only.
  */
 export type MediaMessage =
@@ -151,6 +151,8 @@ export type MediaMessage =
       width: number;
       height: number;
       durationMs: number;
+      /** Why it stopped, the first time it is handed over; then null. */
+      stopped: StopReason | null;
     }
   | { type: 'no-recording'; owner: number };
 
@@ -158,19 +160,18 @@ export type MediaMessage =
 export const MEDIA_CHANNEL = 'media';
 
 const HELP_TYPES = new Set([
-  'help-open',
   'help-record-start',
   'help-record-stop',
   'help-record-status',
-  'help-recording-taken',
   'help-recording-drop',
+  'help-recording-seen',
   'help-picture',
   'fields-state',
   'fields-ready',
   'fields-leaving',
 ]);
 const OFFSCREEN_EVENT_TYPES = new Set(['offscreen-stopped', 'offscreen-alive']);
-const HELP_EVENT_TYPES = new Set(['help-recording-stopped', 'help-recording-lost']);
+const HELP_EVENT_TYPES = new Set(['help-recording-stopped']);
 
 export function isHelpRequest(message: unknown): message is HelpRequest {
   return hasType(message) && HELP_TYPES.has(message.type);

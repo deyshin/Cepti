@@ -35,7 +35,7 @@ const rules = [
     id: 'no-network',
     why:
       'All detection is on-device. The only network code is src/help/client.ts, which sends a help request ' +
-      'when the user presses Send on the help page.',
+      'when the user presses Send on the help form.',
     pattern: /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\bsendBeacon\b|\bEventSource\b|\bimportScripts\b/,
     except: /^src\/help\/client\.ts$/,
   },
@@ -51,14 +51,17 @@ const rules = [
   },
   {
     id: 'storage-local-only',
-    why: 'Storage is chrome.storage.local only.',
+    why:
+      'Storage is chrome.storage.local only. The one exception is an unsent help request, kept in memory ' +
+      '(chrome.storage.session) by src/help/session-drafts.ts.',
     pattern: /\bstorage\.(sync|session|managed)\b|\blocalStorage\b|\bsessionStorage\b|\bindexedDB\b|\bdocument\.cookie\b/,
+    except: /^src\/help\/session-drafts\.ts$/,
   },
   {
     id: 'no-typed-values',
     why: 'Never read what the user typed. Use buttonLabel() in src/lib/dom.ts for button captions.',
     pattern: /\.value\b/,
-    // The help page (src/help, src/entrypoints/help) reads its own form: words the user writes to send.
+    // The help form (src/help, src/entrypoints/popup) reads its own fields: words the user writes to send.
     only: /^src\/(detectors|overlay|fixes|content|capture|entrypoints\/content|entrypoints\/fields)/,
   },
   {

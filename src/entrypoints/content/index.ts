@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { PRODUCT_NAME } from '@/brand';
 import { Controller } from '@/content/controller';
 import {
   loadRecordingFlag,
@@ -127,9 +128,10 @@ export default defineContentScript({
 });
 
 /**
- * The bar shown on the page while its tab is recorded for a help request: the
- * background worker shows and hides it, and a page that opens mid-recording
- * asks for it. Returns a function that takes it away.
+ * The bar shown on the page while its tab is recorded for a help request, and
+ * the note after it when the popup cannot open by itself: the background
+ * worker shows and hides them, and a page that opens mid-recording asks for
+ * the bar. Returns a function that takes it away.
  */
 function showRecordingBar(ctx: { readonly isInvalid: boolean }): () => void {
   const bar = new RecordingBar(document, {
@@ -137,10 +139,12 @@ function showRecordingBar(ctx: { readonly isInvalid: boolean }): () => void {
       browser.runtime.sendMessage({ type: 'help-record-stop' } satisfies HelpRequest).catch(() => undefined);
     },
     warnSecondsLeft: loadRecordingRules().warnSecondsLeft,
+    product: PRODUCT_NAME,
   });
   const onBar = (message: unknown, _sender: unknown, sendResponse: (response?: unknown) => void): undefined => {
     if (!isBarRequest(message)) return;
     if (message.status?.recording) bar.show(message.status);
+    else if (message.saved) bar.saved();
     else bar.hide();
     sendResponse(true);
   };
@@ -154,7 +158,7 @@ function showRecordingBar(ctx: { readonly isInvalid: boolean }): () => void {
     })
     .catch(() => undefined);
   const stopWatching = onRecordingFlagChanged((flag) => {
-    if (!flag) bar.hide();
+    if (!flag) bar.endRecording();
   });
   return () => {
     stopWatching();
