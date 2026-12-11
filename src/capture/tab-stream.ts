@@ -21,12 +21,17 @@ export interface StreamLimits {
 /** The tab's picture as a media stream. Rejects if the id expired or was used already. */
 export async function openTabStream(streamId: string, limits: StreamLimits): Promise<MediaStream> {
   // Chrome's own constraint names for tab capture; not in the standard types.
+  // With maximums alone, Chrome draws every frame at exactly the maximum size,
+  // the tab enlarged and boxed in black bars. A minimum as well lets it send
+  // the tab at its own size, made smaller only when it is bigger than the limits.
   const constraints = {
     audio: false,
     video: {
       mandatory: {
         chromeMediaSource: 'tab',
         chromeMediaSourceId: streamId,
+        minWidth: 2,
+        minHeight: 2,
         maxWidth: limits.maxWidth,
         maxHeight: limits.maxHeight,
         maxFrameRate: limits.frameRate,

@@ -632,7 +632,7 @@ describe('help page', () => {
     end.value = '4';
     end.dispatchEvent(new Event('input', { bubbles: true }));
     expect(start.getAttribute('aria-valuetext')).toBe('2 seconds');
-    expect($(root, '#trim-summary').textContent).toContain('Sends 0:02: from 0:02 to 0:04.');
+    expect($(root, '#trim-summary').textContent).toMatch(/^Sends 0:02: from 0:02 to 0:04\. About \d+ KB\.$/);
     expect([...root.querySelectorAll('#send-list li')].map((li) => li.textContent)).toContain('Your recording (0:02)');
 
     type(root, 'story', 'Watch the recording.');

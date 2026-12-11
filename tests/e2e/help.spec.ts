@@ -306,12 +306,8 @@ test.describe('Show us where it hurts', () => {
     expect(webm.durationMs).toBeGreaterThan(trimmedMs - 500);
     expect(webm.tracks).toHaveLength(1);
     expect(webm.tracks[0]).toMatchObject({ type: 1, codec: expect.stringMatching(/^V_VP[89]$/) });
-    // The tab as it is drawn: the window's size, within the limits.
-    expect(webm.tracks[0]!.width).toBeGreaterThan(600);
-    expect(webm.tracks[0]!.width).toBeLessThanOrEqual(1920);
-    expect(webm.tracks[0]!.height).toBeLessThanOrEqual(1080);
-    expect(webm.tracks[0]!.width % 2).toBe(0);
-    expect(webm.tracks[0]!.height % 2).toBe(0);
+    // The tab at its own size (the test window is 1280 by 800): not enlarged, no black bars.
+    expect(webm.tracks[0]).toMatchObject({ width: 1280, height: 800 });
     expect(webm.firstBlockIsKey).toBe(true);
     expect(webm.hasCues).toBe(true);
     expect(webm.blocks).toBeGreaterThan(fullSeconds - 1);
@@ -348,8 +344,8 @@ test.describe('Show us where it hurts', () => {
     const picture = help.getByRole('img', { name: 'Picture 1, of the page' });
     await expect(picture).toBeVisible();
     await expect(help.locator('#pictures-status')).toHaveText('Picture 1 added.');
-    const size = await picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight]);
-    expect(size[0]).toBeGreaterThan(600);
+    // The tab at its own size.
+    expect(await picture.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1280, 800]);
     // The page is clear again once the picture is taken, and the recorder is gone.
     expect(await filters(fields.blurred)).toEqual(every(fields.blurred, 'none'));
     await expect.poll(() => offscreenDocuments(background)).toBe(0);
@@ -423,6 +419,109 @@ test.describe('Show us where it hurts', () => {
     await expect(stop).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(help.locator('#record-status')).toHaveText('Recording stopped.');
+  });
+});
+
+test.describe('Show us where it hurts: the recording bar and the help page for keyboard and screen', () => {
+  test.use({ allowCapture: true });
+
+  test('the recording bar moves out of the way of what the keyboard is on', async ({ page, server, context, background, extensionId }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    // A control in the corner where the bar sits, as on a page with a chat button there.
+    await page.evaluate(() => {
+      const corner = document.createElement('button');
+      corner.id = 'corner';
+      corner.textContent = 'Chat with us';
+      corner.style.cssText = 'position: fixed; left: 20px; bottom: 20px; padding: 10px 16px;';
+      document.body.append(corner);
+    });
+    const { help } = await openHelp(context, extensionId, background);
+    await help.getByRole('button', { name: 'Start recording' }).click();
+    const bar = recordingBar(page);
+    await expect(bar).toBeVisible();
+    const height = page.viewportSize()!.height;
+    expect((await bar.boundingBox())!.y).toBeGreaterThan(height / 2);
+
+    await page.locator('#corner').focus();
+    await expect.poll(async () => (await bar.boundingBox())!.y).toBeLessThan(height / 2);
+    await page.locator('#f-name').focus();
+    await expect.poll(async () => (await bar.boundingBox())!.y).toBeGreaterThan(height / 2);
+    await bar.getByRole('button', { name: 'Stop recording' }).click();
+  });
+
+  test('the help page has named headings in order, named controls, big enough targets and a visible focus ring', async ({
+    page,
+    server,
+    context,
+    background,
+    extensionId,
+  }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    const { help } = await openHelp(context, extensionId, background);
+    await expect(help).toHaveTitle('Show us where it hurts: a help request to Accessibility Practice');
+    await expect(help.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(help.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(help.getByRole('main')).toBeVisible();
+
+    // No heading level is skipped on the way down.
+    const levels = await help.locator('h1, h2, h3, h4, h5, h6').evaluateAll((headings) =>
+      headings.filter((h) => (h as HTMLElement).offsetParent !== null).map((h) => Number(h.tagName[1])),
+    );
+    expect(levels[0]).toBe(1);
+    for (let i = 1; i < levels.length; i += 1) expect(levels[i]! - levels[i - 1]!, `heading ${i}`).toBeLessThanOrEqual(1);
+
+    // Every visible control has a name, and buttons, tick boxes and radio buttons are at least 24 by 24.
+    const controls = await help.locator('button, input, select, textarea, a[href]').evaluateAll((elements) =>
+      elements
+        .filter((el) => (el as HTMLElement).offsetParent !== null)
+        .map((el) => {
+          const box = el.getBoundingClientRect();
+          const labelled = (el as HTMLInputElement).labels?.length ?? 0;
+          const named = Boolean(labelled || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.textContent?.trim());
+          return { what: `${el.tagName.toLowerCase()}#${el.id}`, type: el.getAttribute('type') ?? '', named, width: box.width, height: box.height };
+        }),
+    );
+    expect(controls.length).toBeGreaterThan(20);
+    for (const control of controls) {
+      expect(control.named, `${control.what} has no name`).toBe(true);
+      if (control.what.startsWith('button') || ['checkbox', 'radio'].includes(control.type)) {
+        expect(control.width, control.what).toBeGreaterThanOrEqual(24);
+        expect(control.height, control.what).toBeGreaterThanOrEqual(24);
+      }
+    }
+
+    // Keyboard focus is clearly drawn.
+    await help.getByLabel('Tell us what happened (required)').focus();
+    await help.keyboard.press('Tab');
+    const outline = await help.evaluate(() => {
+      const style = getComputedStyle(document.activeElement!);
+      return { width: Number.parseFloat(style.outlineWidth), style: style.outlineStyle };
+    });
+    expect(outline.style).toBe('solid');
+    expect(outline.width).toBeGreaterThanOrEqual(2);
+
+    // Sending with no story: the summary takes focus and its link leads to the field.
+    await help.getByRole('button', { name: 'Send request' }).focus();
+    await help.keyboard.press('Enter');
+    const summary = help.locator('.error-summary');
+    await expect(summary).toBeFocused();
+    await expect(summary.getByRole('heading')).toHaveText('One answer needs a look');
+    await summary.getByRole('link').first().focus();
+    await help.keyboard.press('Enter');
+    await expect(help.getByLabel('Tell us what happened (required)')).toBeFocused();
+  });
+
+  test('the help page fits a narrow window without scrolling sideways', async ({ page, server, context, background, extensionId }) => {
+    await openFieldsPage(page, server.url('fields.html'));
+    const { help } = await openHelp(context, extensionId, background);
+    // 320 CSS pixels wide: a 1280-pixel window zoomed to 400%.
+    await help.setViewportSize({ width: 320, height: 640 });
+    // With the follow-up questions open too.
+    await help.getByRole('radio', { name: 'By video or phone call' }).check();
+    await help.getByRole('radio', { name: 'A full name with a link' }).check();
+    await expect(help.getByLabel('Full name to show (required)')).toBeVisible();
+    const overflow = await help.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 });
 

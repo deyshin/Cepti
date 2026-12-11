@@ -235,7 +235,7 @@ export const HELP_STRINGS = {
   trimEnd: 'End at',
   trimSummary: (start: string, end: string, length: string) => `Sends ${length}: from ${start} to ${end}.`,
   trimSnapNote: (asked: string, actual: string) => `Starts at ${actual}, the nearest point before ${asked} it can start from.`,
-  recordingSize: (megabytes: string) => `About ${megabytes} MB.`,
+  recordingSize: (size: string) => `About ${size}.`,
   deleteRecording: 'Delete recording',
   saidRecordingDeleted: 'Recording deleted.',
   saidRecordingReady: 'Your recording is ready to check.',

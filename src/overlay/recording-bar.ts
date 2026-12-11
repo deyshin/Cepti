@@ -4,8 +4,10 @@
  * It says the tab is being recorded, how long for, and has the Stop button.
  * It sits in the bottom left corner in its own shadow root, after everything
  * else on the page (so it comes last when tabbing), never takes focus on its
- * own, and says once, politely, that recording started. It is in the
- * recording too: the requester sees what the viewer will see.
+ * own, and says once, politely, that recording started. When the page's
+ * focused element is under it, it moves to the top left corner, so it never
+ * hides what the keyboard is on. It is in the recording too: the requester
+ * sees what the viewer will see.
  */
 import { ATTR_UI, RECORDING_BAR_TAG } from '@/lib/ns';
 import type { RecordStatus } from '@/lib/messages';
@@ -13,16 +15,39 @@ import { HELP_STRINGS as S } from '@/lib/strings';
 import { h } from './finding-item';
 import { BADGE } from './tokens';
 
-const HOST_STYLE = [
-  'all: initial',
-  'position: fixed',
-  'left: 16px',
-  'bottom: 16px',
-  'display: block',
-  'z-index: 2147483647',
-]
-  .map((declaration) => `${declaration} !important`)
-  .join('; ');
+/** Space between the bar and the edges of the window, in CSS pixels. */
+const EDGE = 16;
+
+function hostStyle(atTop: boolean): string {
+  return [
+    'all: initial',
+    'position: fixed',
+    `left: ${EDGE}px`,
+    atTop ? `top: ${EDGE}px` : `bottom: ${EDGE}px`,
+    'display: block',
+    'z-index: 2147483647',
+  ]
+    .map((declaration) => `${declaration} !important`)
+    .join('; ');
+}
+
+/** The focused element, looking into open shadow roots. */
+function focusedElement(doc: Document): Element | null {
+  let element = doc.activeElement;
+  while (element?.shadowRoot?.activeElement) element = element.shadowRoot.activeElement;
+  return element;
+}
+
+interface Box {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
 
 const CSS = /* css */ `
 .bar {
@@ -98,6 +123,8 @@ export class RecordingBar {
   private origin = 0;
   private status: RecordStatus | null = null;
   private warned = false;
+  private atTop = false;
+  private readonly onFocus = () => this.place();
 
   constructor(
     private readonly doc: Document,
@@ -121,17 +148,42 @@ export class RecordingBar {
   hide(): void {
     clearInterval(this.timer);
     this.timer = undefined;
+    this.doc.removeEventListener('focusin', this.onFocus, true);
     this.host?.remove();
     this.host = null;
     this.status = null;
     this.warned = false;
+    this.atTop = false;
+  }
+
+  /** Bottom left, unless that would cover the element the keyboard is on. */
+  private place(): void {
+    const host = this.host;
+    const view = this.doc.defaultView;
+    if (!host || !view) return;
+    // Focus in the bar itself (the page sees its host): it stays put, or a click
+    // on Stop would move the button away between pressing and letting go.
+    if (this.doc.activeElement === host) return;
+    const focused = focusedElement(this.doc);
+    let atTop = false;
+    if (focused && focused !== this.doc.body && focused !== this.doc.documentElement) {
+      const target = focused.getBoundingClientRect();
+      const { width, height } = host.getBoundingClientRect();
+      const bottomSpot = { left: EDGE, right: EDGE + width, top: view.innerHeight - EDGE - height, bottom: view.innerHeight - EDGE };
+      const topSpot = { left: EDGE, right: EDGE + width, top: EDGE, bottom: EDGE + height };
+      atTop = overlaps(target, bottomSpot) && !overlaps(target, topSpot);
+    }
+    if (atTop !== this.atTop) {
+      this.atTop = atTop;
+      host.style.cssText = hostStyle(atTop);
+    }
   }
 
   private build(status: RecordStatus): void {
     const doc = this.doc;
     const host = doc.createElement(RECORDING_BAR_TAG);
     host.setAttribute(ATTR_UI, 'recording-bar');
-    host.style.cssText = HOST_STYLE;
+    host.style.cssText = hostStyle(false);
     const shadow = host.attachShadow({ mode: 'open' });
     try {
       const Sheet = (doc.defaultView as Window & typeof globalThis).CSSStyleSheet;
@@ -160,6 +212,7 @@ export class RecordingBar {
     );
     (doc.body ?? doc.documentElement).append(host);
     this.host = host;
+    doc.addEventListener('focusin', this.onFocus, true);
     // Read once, after the bar is in place.
     setTimeout(() => {
       if (this.live) this.live.textContent = S.saidBarStarted(status.shortcut);
@@ -174,6 +227,8 @@ export class RecordingBar {
     if (this.host?.nextSibling && this.doc.activeElement !== this.host) {
       (this.doc.body ?? this.doc.documentElement).append(this.host);
     }
+    // The page may have scrolled the focused element under the bar.
+    this.place();
     const elapsed = Math.min(performance.now() - this.origin, status.maxSeconds * 1000);
     const seconds = Math.floor(elapsed / 1000);
     this.time.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
